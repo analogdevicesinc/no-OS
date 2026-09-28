@@ -1,0 +1,13 @@
+menu "ad4170 Configuration"
+
+choice AD4170_EXAMPLE
+	prompt "Example variant"
+	default AD4170_IIO_EXAMPLE
+
+config AD4170_IIO_EXAMPLE
+	bool "IIO example"
+	depends on IIO
+
+endchoice
+
+endmenu
