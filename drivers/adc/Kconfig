@@ -37,6 +37,11 @@ config ADC_AD4170
     bool "Enable AD4170 ADC driver"
     default n
 
+config ADC_IIO_AD4170
+    select ADC_AD4170
+    bool "Enable AD4170 IIO driver"
+    default n
+
 config ADC_AD4692
     depends on SPI
     select GPIO

@@ -10,6 +10,7 @@ target_include_directories(no-os PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/ad4080)
 
 # AD4170
 no_os_sources_ifdef(CONFIG_ADC_AD4170 ${CMAKE_CURRENT_SOURCE_DIR}/ad4170/ad4170.c)
+no_os_sources_ifdef(CONFIG_ADC_IIO_AD4170 ${CMAKE_CURRENT_SOURCE_DIR}/ad4170/iio_ad4170.c)
 target_include_directories(no-os PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/ad4170)
 
 # AD4692
