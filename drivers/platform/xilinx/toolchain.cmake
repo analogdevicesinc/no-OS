@@ -71,14 +71,12 @@ if(NOT DEFINED XILINX_ARCH)
     execute_process(
         COMMAND ${VITIS_EXECUTABLE} -s
                 "${CMAKE_CURRENT_LIST_DIR}/../../../tools/scripts/platform/xilinx/util.py"
-                get_arch "${_arch_work}" "${_arch_work}" "${_xsa_file}" "" "${XILINX_CPU}"
+                get_arch "${_arch_work}" "${_arch_work}" "${_xsa_file}"
         RESULT_VARIABLE _arch_rc
         ERROR_VARIABLE _arch_err
         OUTPUT_QUIET)
     if(NOT _arch_rc EQUAL 0)
-        include("${CMAKE_CURRENT_LIST_DIR}/../../../cmake/xilinx/xilinx_vitis_error.cmake")
-        xilinx_vitis_fatal("Reading the CPU architecture from ${HARDWARE}"
-                           "${_arch_rc}" "${_arch_err}")
+        message(FATAL_ERROR "vitis get_arch failed on ${HARDWARE} (rc=${_arch_rc})")
     endif()
     file(READ "${_arch_work}/arch.txt" _arch_raw)
     string(STRIP "${_arch_raw}" XILINX_ARCH)
@@ -110,11 +108,12 @@ elseif(XILINX_ARCH MATCHES "cortexa53")
     set(_xl_bin_fmt elf64-littleaarch64)
     set(_xl_bin_arch aarch64)
 elseif(XILINX_ARCH MATCHES "cortexa72")
-    # Versal ACAP (e.g. VPK180 xcvp1802): Arm Cortex-A72 APU, aarch64. Same
-    # bare-metal toolchain as the ZynqMP cortexa53, with a72 cpu tuning.
+    # Versal APU.  get_arch reports the full CIPS hierarchy path
+    # (sys_cips_pspmc_0_psv_cortexa72_0), hence the substring match.  Same
+    # aarch64 toolchain as ZynqMP's cortexa53.
     set(_xl_prefix aarch64-none-elf)
     set(_xl_bin "${XILINX_VITIS}/gnu/aarch64/lin/aarch64-none/bin")
-    set(_xl_cpu_flags "-mcpu=cortex-a72")
+    set(_xl_cpu_flags "")
     set(_xl_bin_fmt elf64-littleaarch64)
     set(_xl_bin_arch aarch64)
 elseif(XILINX_ARCH MATCHES "cortexr5")
