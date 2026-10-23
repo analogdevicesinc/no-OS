@@ -68,4 +68,8 @@ config CAPI_RTC
 	bool "CAPI RTC"
 	default n
 
+config CAPI_CLK
+	bool "CAPI CLK"
+	default n
+
 endif # CAPI
