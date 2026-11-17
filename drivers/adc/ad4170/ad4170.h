@@ -3,7 +3,7 @@
  *   @brief  Header file for the AD4170, AD4190 driver.
  *   @author Darius Berghe (darius.berghe@analog.com)
 ********************************************************************************
- * Copyright 2020, 2023(c) Analog Devices, Inc.
+ * Copyright 2020, 2023, 2026(c) Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/
@@ -125,6 +125,10 @@
 /* AD4190_REG_PRODUCT_ID */
 #define AD4190_PRODUCT_ID_L_VALUE				0x48
 #define AD4190_PRODUCT_ID_H_VALUE				0x0
+
+/* AD4195_REG_PRODUCT_ID */
+#define AD4195_PRODUCT_ID_L_VALUE				0x4C
+#define AD4195_PRODUCT_ID_H_VALUE				0x0
 
 /* AD4190_8_REG_PRODUCT_ID */
 #define AD4190_8_PRODUCT_ID_L_VALUE				0x49

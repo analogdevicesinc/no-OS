@@ -5,7 +5,7 @@
  *   @author Janani Sunil (janani.sunil@analog.com)
  *   @author Mahesh Phalke (mahesh.phalke@analog.com)
 ********************************************************************************
- * Copyright 2020, 2023(c) Analog Devices, Inc.
+ * Copyright 2020, 2023, 2026(c) Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/
@@ -1779,9 +1779,12 @@ int ad4170_init(struct ad4170_dev **device,
 		break;
 
 	case ID_AD4190:
-	case ID_AD4195:
 		prod_id_l_expected = AD4190_PRODUCT_ID_L_VALUE;
 		prod_id_h_expected = AD4190_PRODUCT_ID_H_VALUE;
+		break;
+	case ID_AD4195:
+		prod_id_l_expected = AD4195_PRODUCT_ID_L_VALUE;
+		prod_id_h_expected = AD4195_PRODUCT_ID_H_VALUE;
 		break;
 	case ID_AD4190_8:
 		prod_id_l_expected = AD4190_8_PRODUCT_ID_L_VALUE;
