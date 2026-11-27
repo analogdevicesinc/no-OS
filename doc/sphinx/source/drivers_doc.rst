@@ -51,6 +51,7 @@ AXI CORES
    :glob:
 
    drivers/axi/*
+   drivers/axi_core/*
 
 BEAMFORMERS
 ===========
