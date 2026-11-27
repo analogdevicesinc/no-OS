@@ -64,8 +64,9 @@ def list_cmd(project, variant, board):
 @click.option("--flash", is_flag=True,
               help="Flash the firmware after a successful build (requires --probe).")
 @click.option("--open", "open_ide_", is_flag=True,
-              help="Open the generated IDE workspace (VS Code, or Vitis for a "
-                   "single xilinx combination) after a successful build.")
+              help="Open the generated IDE workspace (VS Code, or Vitis / RiscFree "
+                   "for a single xilinx / altera combination) after a successful "
+                   "build.")
 @click.pass_context
 @translate_errors
 def build_cmd(ctx, project, variant, board, build_dir, jobs, clean, fresh,
