@@ -49,15 +49,22 @@ struct no_os_time no_os_get_time(void)
 {
 	struct no_os_time t;
 	uint64_t sub_ms;
-	uint32_t systick_val;
 	uint64_t ticks;
+	uint32_t load = SysTick->LOAD;
+	uint32_t val;
+	uint32_t pend;
 
-	SysTick->CTRL &= ~(SysTick_CTRL_TICKINT_Msk | SysTick_CTRL_ENABLE_Msk);
-	systick_val = SysTick->VAL;
-	ticks = _system_ticks;
-	SysTick->CTRL |= SysTick_CTRL_TICKINT_Msk | SysTick_CTRL_ENABLE_Msk;
+	do {
+		ticks = _system_ticks;
+		val = SysTick->VAL;
+		pend = SCB->ICSR & SCB_ICSR_PENDSTSET_Msk;
+	} while (ticks != _system_ticks);
 
-	sub_ms = ((SysTick->LOAD - systick_val) * 1000) / SysTick->LOAD;
+	/* Counter wrapped but SysTick_Handler has not run yet */
+	if (pend && val > load / 2)
+		ticks++;
+
+	sub_ms = ((uint64_t)(load - val) * 1000) / (load + 1);
 	t.s = ticks / 1000;
 	t.us = (ticks - t.s * 1000) * 1000 + sub_ms;
 
