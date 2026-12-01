@@ -632,6 +632,42 @@ static int32_t max_spi_transfer_dma_async(struct no_os_spi_desc *desc,
 	return max_config_dma_and_start(desc, msgs, len, callback, ctx, true);
 }
 
+/* Minimum number of polls without progress before a transfer is aborted */
+#define MAX_SPI_STALL_MIN_POLLS	10000
+
+/**
+ * @brief Number of consecutive polls without progress after which the
+ *        transfer is considered stalled.
+ *
+ * Covers 16 byte times at the configured SPI clock, assuming a poll takes at
+ * least 4 core cycles (it takes more), so the real time is always >= 16 byte
+ * times. Floored so fast clocks still leave a generous margin. Cannot use a
+ * timer here, the transfer may run from an ISR.
+ */
+static uint32_t max_spi_stall_polls(struct no_os_spi_desc *desc,
+				    mxc_spi_regs_t *spi)
+{
+	uint32_t polls = 0;
+
+	if (desc->max_speed_hz)
+		polls = 32 * (MXC_SPI_GetPeripheralClock(spi) /
+			      desc->max_speed_hz);
+
+	return no_os_max(polls, MAX_SPI_STALL_MIN_POLLS);
+}
+
+/**
+ * @brief Abort a stalled transfer: stop it, flush and disable the FIFOs and
+ *        release CS.
+ */
+static void max_spi_abort(mxc_spi_regs_t *spi)
+{
+	spi->ctrl0 &= ~(MXC_F_SPI_CTRL0_START | MXC_F_SPI_CTRL0_SS_CTRL);
+	spi->dma |= MXC_F_SPI_DMA_RX_FIFO_CLEAR | MXC_F_SPI_DMA_TX_FIFO_CLEAR;
+	spi->dma &= ~(MXC_F_SPI_DMA_TX_FIFO_EN | MXC_F_SPI_DMA_RX_FIFO_EN);
+	spi->int_fl = spi->int_fl;
+}
+
 /**
  * @brief Write/read multiple messages to/from SPI.
  * @param desc - The SPI descriptor.
@@ -650,11 +686,16 @@ int32_t max_spi_transfer(struct no_os_spi_desc *desc,
 	bool rx_done = true;
 	bool tx_done = true;
 	uint32_t slave_id;
+	uint32_t stall_polls;
+	uint32_t stall;
+	uint32_t prev_cnt;
 	size_t i = 0;
 	int32_t ret;
 
 	if (!desc || !msgs)
 		return -EINVAL;
+
+	stall_polls = max_spi_stall_polls(desc, spi);
 
 	slave_id = desc->chip_select;
 	if (slave_id != last_slave_id[desc->device_id]) {
@@ -709,6 +750,8 @@ int32_t max_spi_transfer(struct no_os_spi_desc *desc,
 
 		/* Start the transaction */
 		spi->ctrl0 |= MXC_F_SPI_CTRL0_START;
+		stall = 0;
+		prev_cnt = 0;
 		while (!(rx_done && tx_done)) {
 			if (msgs[i].tx_buff && tx_cnt < msgs[i].bytes_number) {
 				tx_cnt += MXC_SPI_WriteTXFIFO(spi, &msgs[i].tx_buff[tx_cnt],
@@ -720,10 +763,25 @@ int32_t max_spi_transfer(struct no_os_spi_desc *desc,
 							     msgs[i].bytes_number - rx_cnt);
 				rx_done = (rx_cnt == msgs[i].bytes_number) ? true : false;
 			}
+
+			/* Bail out if no FIFO progress for too long */
+			if (tx_cnt + rx_cnt != prev_cnt) {
+				prev_cnt = tx_cnt + rx_cnt;
+				stall = 0;
+			} else if (++stall > stall_polls) {
+				max_spi_abort(spi);
+				return -ETIMEDOUT;
+			}
 		}
 
 		/* Wait for the RX and TX FIFOs to empty */
-		while (!(spi->int_fl & MXC_F_SPI_INT_FL_M_DONE));
+		stall = 0;
+		while (!(spi->int_fl & MXC_F_SPI_INT_FL_M_DONE)) {
+			if (++stall > stall_polls) {
+				max_spi_abort(spi);
+				return -ETIMEDOUT;
+			}
+		}
 
 		/* End the transaction */
 		spi->ctrl0 &= ~MXC_F_SPI_CTRL0_START;
