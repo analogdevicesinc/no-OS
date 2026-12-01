@@ -103,6 +103,7 @@ int32_t close_pqm_channels(void *dev)
 	desc->active_ch = 0;
 	desc->waveform_streaming_active = false;
 	desc->oneshot_running = false;
+	pqm_pad_cancel();
 
 	return 0;
 }

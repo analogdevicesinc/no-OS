@@ -176,4 +176,9 @@ extern volatile bool configChanged;
 extern volatile bool processData;
 extern struct pqm_desc *pqm_desc_global;
 
+/* Top up the IIO buffer with zeros if a refill waits and capture has ended */
+void pqm_pad_if_stopped(void);
+/* Forget the pending refill (buffer closed) */
+void pqm_pad_cancel(void);
+
 #endif

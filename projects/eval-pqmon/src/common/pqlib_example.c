@@ -58,8 +58,7 @@ static uint32_t dbgMaxUs[DBG_T_NUM];
 /*
  * Debug time base: TMR5 free running at PeripheralClock / 64 (937.5 kHz;
  * the timer prescaler only divides by powers of two). The DWT
- * cycle counter does not run on this MAX32650, and no_os_get_time() stops
- * SysTick on every call, which drifts the system tick when called often.
+ * cycle counter does not run on this MAX32650.
  * Reading the counter is a single register read, safe in the AFE ISR.
  */
 #define PQM_DEBUG_TIMER_ID	5
@@ -611,6 +610,9 @@ int process_and_prepare_output()
 		if (!afe_input_pending())
 			break;
 	}
+
+	/* Complete a refill left waiting by a oneshot that just finished */
+	pqm_pad_if_stopped();
 
 	return status;
 }

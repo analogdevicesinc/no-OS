@@ -158,24 +158,32 @@ static int pq_type_phases(int type)
 static int phase_list(char *buf, uint32_t len, uint32_t mask, int phases,
 		      const char *sep)
 {
-	int n = 0;
+	uint32_t n = 0;
 
+	if (!len)
+		return 0;
 	buf[0] = '\0';
-	for (int p = 0; p < phases; p++)
-		if (mask & (1 << p))
-			n += snprintf(buf + n, len - n, "%s%s", n ? sep : "",
-				      pq_phase_names[p]);
+	for (int p = 0; p < phases; p++) {
+		if (!(mask & (1 << p)))
+			continue;
+		if (n >= len - 1)
+			break;
+		n += snprintf(buf + n, len - n, "%s%s", n ? sep : "",
+			      pq_phase_names[p]);
+	}
+	if (n >= len)
+		n = len - 1;
 
-	return n ? n : snprintf(buf, len, "-");
+	return n ? (int)n : snprintf(buf, len, "-");
 }
 
 /* Parse "A B C N" (spaces or commas, any case) into a phase mask */
-static int parse_phases(const char *buf, uint32_t *mask)
+static int parse_phases(const char *buf, uint32_t len, uint32_t *mask)
 {
 	uint32_t m = 0;
 
-	for (; *buf; buf++) {
-		switch (*buf) {
+	for (uint32_t i = 0; i < len && buf[i]; i++) {
+		switch (buf[i]) {
 		case 'a': case 'A':
 			m |= 1;
 			break;
@@ -738,7 +746,7 @@ int write_pqm_attr(void *device, char *buf, uint32_t len,
 			uint32_t mask;
 
 			configChanged = false;
-			if (parse_phases(buf, &mask))
+			if (parse_phases(buf, len, &mask))
 				return -EINVAL;
 			pqlibExample.exampleConfig.overcurrentPhases = mask;
 			if (pqm_apply_overcurrent())
@@ -964,6 +972,19 @@ int write_pqm_attr(void *device, char *buf, uint32_t len,
 					if (i == WAVEFORM_CAPTURE_ONESHOT &&
 					    desc->oneshot_running)
 						return -EBUSY;
+					if (i != WAVEFORM_CAPTURE_DISABLED &&
+					    !desc->waveform_streaming_active &&
+					    pqlibExample.no_os_cb_desc) {
+						struct no_os_circular_buffer *cb =
+							pqlibExample.no_os_cb_desc;
+
+						/* New capture: drop stale data */
+						cb->read.idx = 0;
+						cb->read.spin_count = 0;
+						cb->write.idx = 0;
+						cb->write.spin_count = 0;
+						desc->waveform_block_count = 0;
+					}
 					desc->waveform_capture_mode = i;
 					if (i == WAVEFORM_CAPTURE_ONESHOT)
 						desc->oneshot_blocks_remaining = DEFAULT_ONESHOT_BLOCKS;
@@ -1181,13 +1202,39 @@ static float pe_energy(int32_t raw)
 				   pqlibExample.exampleConfig.currentScale);
 }
 
+/*
+ * Fundamental (0% / 100%) followed by count percentages, each value followed
+ * by a space. Bounded by len.
+ * @return length written, -ENOBUFS if it does not fit
+ */
+static int format_pct_list(char *buf, uint32_t len,
+			   const ADI_PQLIB_PCT_TYPE *vals, int count)
+{
+	uint32_t n = 0;
+	int ret;
+
+	ret = snprintf(buf, len, "%f %f ", 0.0f, 100.0f);
+	if (ret < 0 || (uint32_t)ret >= len)
+		return -ENOBUFS;
+	n = ret;
+
+	for (int i = 0; i < count; i++) {
+		ret = snprintf(buf + n, len - n, "%f ",
+			       convert_pct_type(vals[i]));
+		if (ret < 0 || (uint32_t)ret >= len - n)
+			return -ENOBUFS;
+		n += ret;
+	}
+
+	return n;
+}
+
 int read_ch_attr(void *device, char *buf, uint32_t len,
 		 const struct iio_ch_info *channel, intptr_t attr_id)
 {
 	const POWER_ENERGY_DATA *pe = &pqlibExample.powerEnergy;
 	int ch = channel->ch_num;
 	struct pqm_desc *desc;
-	char buffTmp[10];
 	int ret;
 
 	if (!device)
@@ -1220,40 +1267,16 @@ int read_ch_attr(void *device, char *buf, uint32_t len,
 			}
 
 		case CHAN_HARMONICS:
-			strcpy(buf, "");
-			// Adding fundamental waveform, 0% & 100% always
-			sprintf(buffTmp, "%f %f", 0.0f, 100.0f);
-			strcat(buf, buffTmp);
-			strcat(buf, " ");
-
-			for (int i = 0; i < PQLIB_MAX_HARMONICS - 1; i++) {
-				sprintf(buffTmp, "%f",
-					convert_pct_type(pqlibExample.output->params1012Cycles
-							 .voltageParams[channel->ch_num]
-							 .harmonics[i]));
-				strcat(buf, buffTmp);
-				if (i != PQLIB_MAX_HARMONICS - 1)
-					strcat(buf, " ");
-			}
-			return strlen(buf);
+			return format_pct_list(buf, len,
+				pqlibExample.output->params1012Cycles
+				.voltageParams[channel->ch_num].harmonics,
+					       PQLIB_MAX_HARMONICS - 1);
 
 		case CHAN_INTER_HARMONICS:
-			strcpy(buf, "");
-			// Adding fundamental waveform, 0% & 100% always
-			sprintf(buffTmp, "%f %f", 0.0f, 100.0f);
-			strcat(buf, buffTmp);
-			strcat(buf, " ");
-
-			for (int i = 0; i < PQLIB_MAX_INTER_HARMONICS - 1; i++) {
-				sprintf(buffTmp, "%f",
-					convert_pct_type(pqlibExample.output->params1012Cycles
-							 .voltageParams[channel->ch_num]
-							 .interHarmonics[i]));
-				strcat(buf, buffTmp);
-				if (i != PQLIB_MAX_INTER_HARMONICS - 1)
-					strcat(buf, " ");
-			}
-			return strlen(buf);
+			return format_pct_list(buf, len,
+				pqlibExample.output->params1012Cycles
+				.voltageParams[channel->ch_num].interHarmonics,
+					       PQLIB_MAX_INTER_HARMONICS - 1);
 
 		case CHAN_SCALE:
 			return snprintf(buf, len, "%.5f",
@@ -1387,40 +1410,16 @@ int read_ch_attr(void *device, char *buf, uint32_t len,
 			}
 
 		case CHAN_HARMONICS:
-			strcpy(buf, "");
-			// Adding fundamental waveform, 0% & 100% always
-			sprintf(buffTmp, "%f %f", 0.0f, 100.0f);
-			strcat(buf, buffTmp);
-			strcat(buf, " ");
-
-			for (int i = 0; i < PQLIB_MAX_HARMONICS - 1; i++) {
-				sprintf(buffTmp, "%f",
-					convert_pct_type(pqlibExample.output->params1012Cycles
-							 .currentParams[channel->ch_num]
-							 .harmonics[i]));
-				strcat(buf, buffTmp);
-				if (i != PQLIB_MAX_HARMONICS - 1)
-					strcat(buf, " ");
-			}
-			return strlen(buf);
+			return format_pct_list(buf, len,
+				pqlibExample.output->params1012Cycles
+				.currentParams[channel->ch_num].harmonics,
+					       PQLIB_MAX_HARMONICS - 1);
 
 		case CHAN_INTER_HARMONICS:
-			strcpy(buf, "");
-			// Adding fundamental waveform, 0% & 100% always
-			sprintf(buffTmp, "%f %f", 0.0f, 100.0f);
-			strcat(buf, buffTmp);
-			strcat(buf, " ");
-
-			for (int i = 0; i < PQLIB_MAX_INTER_HARMONICS - 1; i++) {
-				sprintf(buffTmp, "%f",
-					convert_pct_type(pqlibExample.output->params1012Cycles
-							 .currentParams[channel->ch_num]
-							 .interHarmonics[i]));
-				strcat(buf, buffTmp);
-				if (i != PQLIB_MAX_INTER_HARMONICS - 1)
-					strcat(buf, " ");
-			}
-			return strlen(buf);
+			return format_pct_list(buf, len,
+				pqlibExample.output->params1012Cycles
+				.currentParams[channel->ch_num].interHarmonics,
+					       PQLIB_MAX_INTER_HARMONICS - 1);
 		case CHAN_SCALE:
 			return snprintf(buf, len, "%.5f",
 					(pqlibExample.exampleConfig.currentScale /
@@ -1507,6 +1506,56 @@ int read_ch_attr(void *device, char *buf, uint32_t len,
 	}
 }
 
+/* Device of the last READBUF; NULL when the buffer is closed */
+static struct iio_device_data *pad_dev;
+/* A refill was issued and may still be waiting for data */
+static bool pad_pending;
+
+void pqm_pad_cancel(void)
+{
+	pad_dev = NULL;
+	pad_pending = false;
+}
+
+/*
+ * Capture ended (no streaming, no oneshot): no more waveform data will
+ * arrive, and iiod would wait forever for the READBUF bytes (it never reads
+ * the port while waiting, and any error from read_samples still leaves it
+ * waiting). Complete the refill with zero samples instead, once per refill
+ * and only up to one refill size, appended after any real data so that is
+ * delivered first. The waveform stream carries no header or marker in this
+ * build; the host tells padding from data by waveform_block_count not
+ * advancing. Called from read_samples and from the main loop, never from an
+ * ISR; the cb writers (process_one_input) also run in the main loop.
+ */
+void pqm_pad_if_stopped(void)
+{
+	struct pqm_desc *desc;
+	struct no_os_circular_buffer *cb = pqlibExample.no_os_cb_desc;
+	uint32_t avail = 0;
+
+	if (!pad_pending || !pad_dev || !cb)
+		return;
+	desc = pad_dev->dev;
+	if (!desc || !desc->active_ch || desc->waveform_streaming_active ||
+	    desc->oneshot_running)
+		return;
+
+	pad_pending = false;
+	if (!no_os_cb_size(cb, &avail) && avail < pad_dev->buffer->size) {
+		uint8_t zeros[64] = {0};
+		uint32_t pad = pad_dev->buffer->size - avail;
+		uint32_t n;
+
+		while (pad) {
+			n = no_os_min(pad, sizeof(zeros));
+			if (no_os_cb_write(cb, zeros, n))
+				break;
+			pad -= n;
+		}
+	}
+}
+
 /**
  * @brief function for reading samples from the device.
  * @param dev_data  - The iio device data structure.
@@ -1519,6 +1568,10 @@ int32_t read_samples(struct iio_device_data *dev_data)
 	if (pqlibExample.no_os_cb_desc == NULL) {
 		pqlibExample.no_os_cb_desc = dev_data->buffer->buf;
 	}
+
+	pad_dev = dev_data;
+	pad_pending = true;
+	pqm_pad_if_stopped();
 
 	return dev_data->buffer->size / dev_data->buffer->bytes_per_scan;
 }
