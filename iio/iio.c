@@ -1534,6 +1534,48 @@ close_socket:
 }
 #endif
 
+#if !(defined(NO_OS_NETWORKING) || defined(NO_OS_LWIP_NETWORKING) || defined(NO_OS_W5500_NETWORKING))
+/**
+ * @brief Recover the single UART/USB connection after the host went away.
+ *
+ * Closes the devices the dead client left open (stops triggers, frees
+ * buffers), then removes and re-adds the iiod connection with the same
+ * buffer so the parser starts from a clean state. No memory is allocated or
+ * freed: the connection slot and its payload buffer are reused.
+ * @param desc - IIO descriptor
+ * @param conn_id - Id of the connection that failed
+ * @return -ENOTCONN (the connection ended; iio_app_run keeps looping) or a
+ * negative error code if the connection could not be re-created.
+ */
+static int32_t iio_reset_uart_conn(struct iio_desc *desc, uint32_t conn_id)
+{
+	struct iiod_ctx ctx = {
+		.instance = desc,
+		.conn = desc->uart_desc
+	};
+	struct iiod_conn_data data;
+	uint32_t i;
+	int32_t ret;
+
+	for (i = 0; i < desc->nb_devs; i++)
+		if (desc->devs[i].buffer.initalized &&
+		    desc->devs[i].buffer.public.active_mask)
+			iio_close_dev(&ctx, desc->devs[i].dev_id);
+
+	ret = iiod_conn_remove(desc->iiod, conn_id, &data);
+	if (NO_OS_IS_ERR_VALUE(ret))
+		return ret;
+
+	ret = iiod_conn_add(desc->iiod, &data, &conn_id);
+	if (NO_OS_IS_ERR_VALUE(ret))
+		return ret;
+
+	_push_conn(desc, conn_id);
+
+	return -ENOTCONN;
+}
+#endif
+
 /**
  * @brief Execute an iio step
  * @param desc - IIo descriptor
@@ -1585,7 +1627,9 @@ int iio_step(struct iio_desc *desc)
 		_push_conn(desc, conn_id);
 	}
 #else
-	if (ret != -ENOTCONN)
+	if (ret == -ENODEV || ret == -EIO || ret == -EPIPE || ret == -ETIMEDOUT)
+		ret = iio_reset_uart_conn(desc, conn_id);
+	else if (ret != -ENOTCONN)
 		_push_conn(desc, conn_id);
 #endif
 
