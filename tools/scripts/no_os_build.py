@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-3-Clause
-# Copyright (c) 2026 Analog Devices, Inc. All rights reserved.
+# Copyright (c) 2026 Analog Devices, Inc.
 """
 no-OS CMake Build Utility
 

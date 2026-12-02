@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: BSD-3-Clause
-# Copyright (c) 2026 Analog Devices, Inc. All rights reserved.
+# Copyright (c) 2026 Analog Devices, Inc.
 
 import re
 import sys
