@@ -3,7 +3,7 @@
  *   @brief  Header containing extra types used in the gpio driver
  *   @author scuciurean (sergiu.cuciurean@analog.com)
 ********************************************************************************
- * Copyright 2019(c) Analog Devices, Inc.
+ * Copyright (c) 2019 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

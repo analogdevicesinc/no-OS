@@ -2,7 +2,7 @@
 /**
  * The JESD204 framework - core logic
  *
- * Copyright (c) 2022 Analog Devices Inc.
+ * Copyright (c) 2022 Analog Devices, Inc.
  */
 
 #include <stdlib.h>

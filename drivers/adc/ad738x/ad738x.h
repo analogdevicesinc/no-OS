@@ -5,7 +5,7 @@
  *   @author Antoniu Miclaus (antoniu.miclaus@analog.com)
  *   @author Vilmos-Csaba Jozsa (vilmoscsaba.jozsa@analog.com)
 ********************************************************************************
- * Copyright 2020-2026(c) Analog Devices, Inc.
+ * Copyright (c) 2020-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  Header file of AD9739A Driver.
  *   @author Bancisor Mihai
 ********************************************************************************
- * Copyright 2012(c) Analog Devices, Inc.
+ * Copyright (c) 2012 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *

@@ -3,7 +3,7 @@
  *   @brief  Header file of CN0391 board support.
  *   @author Mircea Vlasin (mircea.vlasin@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

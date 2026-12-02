@@ -3,7 +3,7 @@
 *   @brief  ad4111 Registers Definitions.
 *   @author Andrei Drimbarean (andrei.drimbarean@analog.com)
 ********************************************************************************
-* Copyright 2018(c) Analog Devices, Inc.
+* Copyright (c) 2018 Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 ******************************************************************************/

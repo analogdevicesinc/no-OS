@@ -3,7 +3,7 @@
  *   @brief  Header file of the AD9088/AD9084 (Apollo) MxFE driver.
  *   @author CHegbeli (ciprian.hegbeli@analog.com)
 ********************************************************************************
- * Copyright 2022-2026(c) Analog Devices, Inc.
+ * Copyright (c) 2022-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

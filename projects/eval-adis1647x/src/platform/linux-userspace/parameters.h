@@ -3,7 +3,7 @@
  *   @brief  Definitions specific to Linux platform used by eval-adis1647x project.
  *   @author Alisa-Dariana Roman <alisa.roman@analog.com>
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

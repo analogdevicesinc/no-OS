@@ -5,7 +5,7 @@
  *           Credit to Carmine Noviello for stdio redirection in this file
  * 	     that was inspired from his "Mastering STM32" book.
 ********************************************************************************
- * Copyright 2020(c) Analog Devices, Inc.
+ * Copyright (c) 2020 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

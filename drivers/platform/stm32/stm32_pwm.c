@@ -2,7 +2,7 @@
  *   @file   stm32/stm32_pwm.c
  *   @brief  Implementation of stm32 pwm driver.
 ********************************************************************************
- * Copyright 2023-25(c) Analog Devices, Inc.
+ * Copyright (c) 2023-25 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

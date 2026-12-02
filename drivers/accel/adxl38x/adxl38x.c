@@ -3,7 +3,7 @@
  *   @brief  Implementation of ADXL38X Driver.
  *   @author Balarupini Rajendran (balarupini.rajendran@analog.com)
 ********************************************************************************
- * Copyright 2024(c) Analog Devices, Inc.
+ * Copyright (c) 2024 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

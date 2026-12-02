@@ -3,7 +3,7 @@
  *   @brief  Defines clkgen init and settings to be used by adrv902x examples.
  *   @author GMois (george.mois@analog.com)
 ********************************************************************************
- * Copyright 2025(c) Analog Devices, Inc.
+ * Copyright (c) 2025 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

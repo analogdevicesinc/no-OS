@@ -3,7 +3,7 @@
  *   @brief  Header file of LTC2686/8 Driver
  *   @author Mircea Caprioru (mircea.caprioru@analog.com)
  ********************************************************************************
- * Copyright 2021(c) Analog Devices, Inc.
+ * Copyright (c) 2021 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *******************************************************************************/

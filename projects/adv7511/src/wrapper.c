@@ -3,7 +3,7 @@
  *   @brief  ADV7511 transmitter library wrapper for no-OS.
  *   @author Analog Devices Inc.
 ********************************************************************************
- * Copyright 2012(c) Analog Devices, Inc.
+ * Copyright (c) 2012 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

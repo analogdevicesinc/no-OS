@@ -3,7 +3,7 @@
  *   @brief  Definition of Mbed platform data used by admt4000 project.
  *   @author Kister Genesis Jimenez (kister.jimenez@analog.com)
  *******************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  ******************************************************************************/

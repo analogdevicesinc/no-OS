@@ -2,7 +2,7 @@
  *   @file   dpot.h
  *   @brief  Header file for the digital potentiometer drivers
 ********************************************************************************
- * Copyright 2025(c) Analog Devices, Inc.
+ * Copyright (c) 2025 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

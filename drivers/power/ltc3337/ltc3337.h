@@ -3,7 +3,7 @@
  *   @brief  Header file for the LTC3337 Driver
  *   @author Brent Kowal (brent.kowal@analog.com)
 ********************************************************************************
- * Copyright 2023(c) Analog Devices, Inc.
+ * Copyright (c) 2023 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  * @brief Implementation of AD9680 Driver.
  * @author DBogdan (dragos.bogdan@analog.com)
  ********************************************************************************
- * Copyright 2014-2016(c) Analog Devices, Inc.
+ * Copyright (c) 2014-2016 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *******************************************************************************/

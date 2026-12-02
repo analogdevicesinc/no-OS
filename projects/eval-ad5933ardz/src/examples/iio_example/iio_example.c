@@ -3,7 +3,7 @@
  *   @brief  IIO example code for eval-ad5933ardz project
  *   @author Mark John Lerry Casero (markjohnlerry.casero@analog.com)
  ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *******************************************************************************/

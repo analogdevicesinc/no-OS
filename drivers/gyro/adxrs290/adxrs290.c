@@ -3,7 +3,7 @@
  *   @brief  Implementation of ADXRS290 Driver.
  *   @author Kister Genesis Jimenez (kister.jimenez@analog.com)
 ********************************************************************************
- * Copyright 2020(c) Analog Devices, Inc.
+ * Copyright (c) 2020 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

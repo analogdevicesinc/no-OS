@@ -3,7 +3,7 @@
  *   @brief  Main file for STM32 platform of eval-ad738x project.
  *   @author Axel Haslam (ahaslam@baylibre.com)
 ********************************************************************************
- * Copyright 2024(c) Analog Devices, Inc.
+ * Copyright (c) 2024 Analog Devices, Inc.
  * Copyright 2024(c) BayLibre, SAS.
  *
  * SPDX-License-Identifier: BSD-3-Clause

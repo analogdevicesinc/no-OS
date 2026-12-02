@@ -3,7 +3,7 @@
  *   @brief  Main file for aducm3029 platform of ad7124-8pmdz project.
  *   @author Drimbarean Andrei (andrei.drimbarean@analog.com)
 ********************************************************************************
- * Copyright 2020(c) Analog Devices, Inc.
+ * Copyright (c) 2020 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

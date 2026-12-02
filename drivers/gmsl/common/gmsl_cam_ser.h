@@ -3,7 +3,7 @@
  *   @brief  Header file of gmsl camera serializer common interface
  *   @author Automotive Software and Systems team, Bangalore, India
 ********************************************************************************
- * Copyright 2025(c) Analog Devices, Inc.
+ * Copyright (c) 2025 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 ******************************************************************************/

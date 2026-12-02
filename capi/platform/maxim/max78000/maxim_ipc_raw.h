@@ -3,7 +3,7 @@
  *   @brief  SEMA transport shared by CPU0 and CPU1, with no CAPI dependency.
  *   @author Victor Pascu (victor.pascu@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

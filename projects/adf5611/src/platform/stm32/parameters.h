@@ -3,7 +3,7 @@
  *   @brief  Definitions specific to STM32 platform used by ADF5611 project.
  *   @author Jude Osemene (jude.osemene@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  ADRV903X (ADRV9030/ADRV9032) no-OS driver implementation.
  *   @author Analog Devices Inc.
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 ******************************************************************************/

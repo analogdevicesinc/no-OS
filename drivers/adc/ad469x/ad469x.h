@@ -3,7 +3,7 @@
  *   @brief  Header file for ad469x Driver.
  *   @author Cristian Pop (cristian.pop@analog.com)
 ********************************************************************************
- * Copyright 2020-22(c) Analog Devices, Inc.
+ * Copyright (c) 2020-22 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

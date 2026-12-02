@@ -3,7 +3,7 @@
  *   @brief  Main file for STM32 platform of MAX22915 project.
  *   @author Janani Sunil (janani.sunil@analog.com)
 ********************************************************************************
- * Copyright 2025-2026(c) Analog Devices, Inc.
+ * Copyright (c) 2025-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/
