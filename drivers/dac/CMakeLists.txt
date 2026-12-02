@@ -53,6 +53,7 @@ target_include_directories(no-os PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/ad5761r)
 
 # AD5766
 no_os_sources_ifdef(CONFIG_DAC_AD5766 ${CMAKE_CURRENT_SOURCE_DIR}/ad5766/ad5766.c)
+no_os_sources_ifdef(CONFIG_DAC_AD5766_CAPI ${CMAKE_CURRENT_SOURCE_DIR}/ad5766/ad5766_capi.c)
 target_include_directories(no-os PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/ad5766)
 
 # AD5770R

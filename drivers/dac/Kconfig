@@ -85,6 +85,14 @@ config DAC_AD5766
     bool "Enable AD5766 DAC driver"
     default n
 
+config DAC_AD5766_CAPI
+    depends on CAPI_SPI && CAPI_GPIO && CAPI_TIME && CAPI_ALLOC
+    bool "Enable AD5766 DAC driver on CAPI"
+    default n
+    help
+      AD5766/AD5767 driver on capi_spi and capi_gpio (ad5766_capi.c).
+      Independent of the no_os_spi based DAC_AD5766 driver.
+
 config DAC_AD5770R
     depends on SPI
     select GPIO
