@@ -1,7 +1,6 @@
 #!/bin/sh
-# Copyright 2026(c) Analog Devices, Inc.
-#
 # SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 Analog Devices, Inc.
 # 
 # Derive the ADRV902x JESD use-case profile from a bitstream .xsa.
 #

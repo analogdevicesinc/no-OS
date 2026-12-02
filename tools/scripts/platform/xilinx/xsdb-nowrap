@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 Analog Devices, Inc.
 # xsdb wrapper that bypasses rlwrap (which causes segfault on WSL2)
 # This enables Vitis IDE debugging to work properly on WSL2
 #

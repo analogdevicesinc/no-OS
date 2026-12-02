@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 Analog Devices, Inc.
 # Install xsdb WSL2 fix for Vitis 2025.1
 # This fixes the rlwrap segfault that prevents debugging on WSL2
 #
