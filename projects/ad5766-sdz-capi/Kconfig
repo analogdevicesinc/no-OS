@@ -1,0 +1,16 @@
+menu "ad5766-sdz-capi Configuration"
+
+choice AD5766_SDZ_CAPI_EXAMPLE
+	prompt "Example variant"
+	default AD5766_SDZ_CAPI_EXAMPLE_EXAMPLE
+
+config AD5766_SDZ_CAPI_EXAMPLE_EXAMPLE
+	bool "Example"
+	help
+	  AD5766 on CAPI: SPI Engine register access and readback, DC
+	  levels, AXI CLKGEN check, then a 16-channel sine streamed by the
+	  axi_ad5766 sequencer, SPI Engine offload and a cyclic AXI DMAC.
+
+endchoice
+
+endmenu
