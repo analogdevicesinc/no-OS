@@ -270,8 +270,14 @@ int adxl367_get_register_value(struct adxl367_dev *dev,
 	int ret;
 	uint8_t buffer[0x45] = { 0 };
 	uint8_t index;
+	uint8_t max_reg;
 
-	if (register_address > ADXL367_REG_STATUS_2)
+	if (dev->id == ADXL366_ID)
+		max_reg = ADXL367_REG_PEDOMETER_SENS_L;
+	else
+		max_reg = ADXL367_REG_STATUS_2;
+
+	if (register_address > max_reg)
 		return -1;
 
 	buffer[1] = register_address;
