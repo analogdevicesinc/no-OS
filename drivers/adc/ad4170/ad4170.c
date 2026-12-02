@@ -5,7 +5,7 @@
  *   @author Janani Sunil (janani.sunil@analog.com)
  *   @author Mahesh Phalke (mahesh.phalke@analog.com)
 ********************************************************************************
- * Copyright 2020, 2023, 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2020, 2023, 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/
