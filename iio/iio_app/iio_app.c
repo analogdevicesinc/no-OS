@@ -266,7 +266,13 @@ static int32_t irq_setup(struct no_os_irq_ctrl_desc **irq_desc)
 	if (status < 0)
 		return status;
 
-	return no_os_irq_global_enable(*irq_desc);
+	status = no_os_irq_global_enable(*irq_desc);
+	if (status < 0) {
+		no_os_irq_ctrl_remove(*irq_desc);
+		*irq_desc = NULL;
+	}
+
+	return status;
 }
 #endif
 
@@ -286,6 +292,9 @@ int iio_app_init(struct iio_app_desc **app,
 	struct iio_data_buffer *buff;
 	unsigned int i;
 	int status;
+#if defined(ADUCM_PLATFORM) || defined(STM32_PLATFORM)
+	bool irq_created = false;
+#endif
 
 	application = (struct iio_app_desc *)no_os_calloc(1, sizeof(*application));
 	if (!application)
@@ -295,21 +304,23 @@ int iio_app_init(struct iio_app_desc **app,
 	application->arg = app_init_param.arg;
 
 #if defined(ADUCM_PLATFORM) || defined(STM32_PLATFORM)
-	void *irq_desc = app_init_param.irq_desc;
+	struct no_os_irq_ctrl_desc *irq_desc = app_init_param.irq_desc;
 	/* Only one irq controller can exist and be initialized in
 	 * any of the iio_devices. */
 	for (i = 0; i < app_init_param.nb_devices; i++) {
 		if (app_init_param.devices[i].dev_descriptor->irq_desc) {
-			irq_desc = (struct no_os_irq_ctrl_desc *)
-				   app_init_param.devices[i].dev_descriptor->irq_desc;
+			irq_desc = app_init_param.devices[i].dev_descriptor->irq_desc;
 			break;
 		}
 	}
 
 	if (!irq_desc) {
-		status = irq_setup((struct no_os_irq_ctrl_desc **)&irq_desc);
-		if (status < 0)
+		status = irq_setup(&irq_desc);
+		if (status < 0) {
+			no_os_free(application);
 			return status;
+		}
+		irq_created = true;
 	}
 
 	application->irq_desc = irq_desc;
@@ -406,6 +417,12 @@ error:
 
 	print_uart_error_message(&uart_desc, &app_init_param.uart_init_params, status);
 	no_os_uart_remove(uart_desc);
+
+#if defined(ADUCM_PLATFORM) || defined(STM32_PLATFORM)
+	/* Only remove the controller this function created, not a caller's. */
+	if (irq_created)
+		no_os_irq_ctrl_remove(irq_desc);
+#endif
 
 	return status;
 }
