@@ -15,18 +15,21 @@ int32_t no_os_row_major_to_column_major_8bits(uint8_t *src, uint8_t *dst,
 		int width, int height)
 {
 	uint8_t tmp_var;
-	uint32_t src_stride = width /
-			      8; // In source buffer bits packed in butes on horizontal axes
-	uint32_t dst_stride = height /
-			      8; // In destination buffer bits packed in butes on vertical axes
+	uint32_t src_stride;
+	uint32_t dst_stride;
 
 	// Handle error cases
 	if (!src || !dst)
 		return -ENOMEM;
-	if (!width || !height)
+	if (width <= 0 || height <= 0)
 		return -1;
 	if (width % 8 != 0 || height % 8 != 0)
 		return -1;
+
+	// In source buffer bits packed in bytes on horizontal axes
+	src_stride = (uint32_t)width / 8;
+	// In destination buffer bits packed in bytes on vertical axes
+	dst_stride = (uint32_t)height / 8;
 
 	for (uint32_t i = 0; i < dst_stride; i++) {
 		for (uint32_t j = 0; j < (uint32_t)width; j++) {
