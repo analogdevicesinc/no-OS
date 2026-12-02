@@ -34,6 +34,7 @@
 #include "no_os_util.h"
 #include "parameters.h"
 #include "apollo_model.h"
+#include "sim_fpga_jesd.h"
 
 /* Max "first read of an unknown register" lines printed per device. */
 #define SIM_LOG_LIMIT		200
@@ -263,6 +264,8 @@ const struct no_os_spi_platform_ops sim_spi_ops = {
 #define SIM_GPIO_NUM	128
 
 static uint8_t sim_gpio_val[SIM_GPIO_NUM];
+/* A line driven high at least once (transceiver reset asserted). */
+static bool sim_gpio_rst_seen[SIM_GPIO_NUM];
 
 static int32_t sim_gpio_get(struct no_os_gpio_desc **desc,
 			    const struct no_os_gpio_init_param *param)
@@ -324,13 +327,39 @@ static int32_t sim_gpio_get_direction(struct no_os_gpio_desc *desc,
 
 static int32_t sim_gpio_set_value(struct no_os_gpio_desc *desc, uint8_t value)
 {
+	if (value)
+		sim_gpio_rst_seen[desc->number] = true;
 	sim_gpio_val[desc->number] = value;
 
 	return 0;
 }
 
+/*
+ * Lines of the GPIO-driven link-core stand-in (sim_fpga_jesd.c) behave like
+ * the FPGA would: "ready" rises once the transceiver reset has been asserted
+ * and released, "link up" follows "link enable".
+ */
+static bool sim_gpio_fpga_input(uint32_t n, uint8_t *value)
+{
+	switch (n) {
+	case SIM_FPGA_GPIO_RX_XCVR_READY:
+	case SIM_FPGA_GPIO_TX_XCVR_READY:
+		*value = sim_gpio_rst_seen[n - 1] && !sim_gpio_val[n - 1];
+		return true;
+	case SIM_FPGA_GPIO_RX_LINK_UP:
+	case SIM_FPGA_GPIO_TX_LINK_UP:
+		*value = sim_gpio_val[n - 1];
+		return true;
+	default:
+		return false;
+	}
+}
+
 static int32_t sim_gpio_get_value(struct no_os_gpio_desc *desc, uint8_t *value)
 {
+	if (sim_gpio_fpga_input(desc->number, value))
+		return 0;
+
 	*value = sim_gpio_val[desc->number];
 
 	return 0;
@@ -557,11 +586,48 @@ done:
 #define DO_STATUS		0x080
 #define DO_RESETN_OFFLOAD	0x084
 
+/*
+ * AD9088_SIM_NO_JESD_BUS=1: model a design whose JESD204 link cores (and
+ * their link-management windows) are not on the processor bus. Reads keep
+ * working, as if the driver's init-time reads had been replaced by
+ * constants; any write stops the program like the processor's bus error.
+ */
+static void sim_check_jesd_bus(uint32_t addr)
+{
+	static const struct {
+		uint32_t base;
+		const char *name;
+	} win[] = {
+		{ RX_JESD_BASEADDR, "RX link core" },
+		{ TX_JESD_BASEADDR, "TX link core" },
+		{ RX_XCVR_BASEADDR, "RX link-management" },
+		{ TX_XCVR_BASEADDR, "TX link-management" },
+	};
+	const char *env = getenv("AD9088_SIM_NO_JESD_BUS");
+	uint32_t i;
+
+	if (!env || *env != '1')
+		return;
+
+	for (i = 0; i < NO_OS_ARRAY_SIZE(win); i++) {
+		if (addr - win[i].base < 0x1000) {
+			fflush(stdout);
+			fprintf(stderr, "SIM: bus error: write to 0x%08x "
+					"(%s + 0x%03x), no bus to the link core\n",
+				(unsigned)addr, win[i].name,
+				(unsigned)(addr - win[i].base));
+			exit(70);
+		}
+	}
+}
+
 int32_t __wrap_no_os_axi_io_write(uint32_t base, uint32_t offset,
 				  uint32_t data)
 {
 	uint32_t addr = base + offset;
 	bool dmac = base == RX_DMA_BASEADDR || base == TX_DMA_BASEADDR;
+
+	sim_check_jesd_bus(addr);
 	bool offload = base == RX_DATA_OFFLOAD_BASEADDR ||
 		       base == TX_DATA_OFFLOAD_BASEADDR;
 
@@ -616,7 +682,7 @@ static void sim_axi_load_seeds(void)
 {
 	uint32_t i;
 
+	/* Power-on values, set directly: not a processor access. */
 	for (i = 0; i < NO_OS_ARRAY_SIZE(sim_axi_seeds); i++)
-		__wrap_no_os_axi_io_write(sim_axi_seeds[i].addr, 0,
-					  sim_axi_seeds[i].val);
+		sim_axi_set(sim_axi_seeds[i].addr, sim_axi_seeds[i].val);
 }
