@@ -3,7 +3,7 @@
  *   @brief  Header file for maxim irq specifics.
  *   @author Ciprian Regus (ciprian.regus@analog.com)
 ********************************************************************************
- * Copyright 2022(c) Analog Devices, Inc.
+ * Copyright 2022 (c) Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/
@@ -14,6 +14,8 @@
 #include "no_os_irq.h"
 #include "no_os_list.h"
 #include "uart.h"
+
+// TEST - nothing
 
 /**
  * @brief Struct used to store a (peripheral, callback) pair
