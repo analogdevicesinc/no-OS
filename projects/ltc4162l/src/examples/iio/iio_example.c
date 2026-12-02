@@ -3,7 +3,7 @@
  *   @brief  IIO example code for the ltc4162l project
  *   @author Marc Paolo Sosa (marcpaolo.sosa@analog.com)
  ********************************************************************************
- * Copyright 2024(c) Analog Devices, Inc.
+ * Copyright (c) 2024 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *******************************************************************************/

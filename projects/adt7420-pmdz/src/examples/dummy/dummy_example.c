@@ -5,7 +5,7 @@
  *   @author Jamila Macagba (Jamila.Macagba@analog.com)
  *   @author Rene Arthur Necesito (Renearthur.Necesito@analog.com)
 ********************************************************************************
- * Copyright 2022, 2025(c) Analog Devices, Inc.
+ * Copyright (c) 2022, 2025 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

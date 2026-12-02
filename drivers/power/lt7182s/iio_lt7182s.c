@@ -3,7 +3,7 @@
  *   @brief  Source file for the LT7182S IIO Driver
  *   @author Cedric Justine Encarnacion (cedricjustine.encarnacion@analog.com)
 ********************************************************************************
- * Copyright 2024(c) Analog Devices, Inc.
+ * Copyright (c) 2024 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

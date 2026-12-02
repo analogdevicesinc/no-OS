@@ -3,7 +3,7 @@
  *   @brief  Definition of linux-userspace platform parameters for max31827-evkit.
  *   @author Radu Sabau (radu.sabau@analog.com)
  *******************************************************************************
- * Copyright 2025(c) Analog Devices, Inc.
+ * Copyright (c) 2025 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  ******************************************************************************/

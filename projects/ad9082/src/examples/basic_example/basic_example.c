@@ -7,7 +7,7 @@
  *           status.  No data is moved -- see the (future) dma/iio examples.
  *   @author Analog Devices, Inc.
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

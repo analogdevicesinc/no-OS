@@ -8,7 +8,7 @@
  *   @author Jose Ramon San Buenaventura (jose.sanbuenaventura@analog.com)
  *   @author Louijie Compo  (louijie.compo@analog.com)
  *******************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  ******************************************************************************/

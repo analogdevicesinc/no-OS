@@ -3,7 +3,7 @@
  *   @brief  Header file of ADF4350 Driver.
  *   @author DBogdan (dragos.bogdan@analog.com)
 ********************************************************************************
- * Copyright 2012-2015(c) Analog Devices, Inc.
+ * Copyright (c) 2012-2015 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *

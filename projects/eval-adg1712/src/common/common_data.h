@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by eval-adg1712 examples.
  *   @author GhisaA (Alexandru-nicolae.Ghisa@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

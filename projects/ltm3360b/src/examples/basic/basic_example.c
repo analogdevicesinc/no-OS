@@ -3,7 +3,7 @@
  *   @brief  Basic example for LTM3360B project
  *   @author Janani Sunil (janani.sunil@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

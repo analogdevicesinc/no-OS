@@ -3,7 +3,7 @@
  *   @brief  Header file for the LT7170 IIO Driver
  *   @author Cherrence Sarip (cherrence.sarip@analog.com)
 ********************************************************************************
- * Copyright 2024(c) Analog Devices, Inc.
+ * Copyright (c) 2024 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

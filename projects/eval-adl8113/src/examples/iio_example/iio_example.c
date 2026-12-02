@@ -3,7 +3,7 @@
  * @brief IIO example source file for eval-adl8113 project.
  * @author Alexandru Vasile Popa (Alexandruvasile.Popa@analog.com)
  ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *******************************************************************************/

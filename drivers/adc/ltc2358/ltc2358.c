@@ -3,7 +3,7 @@
  *   @brief  Implementation of LTC2358 Driver.
  *   @author Kim Seer Paller (kimseer.paller@analog.com)
 ********************************************************************************
- * Copyright 2022(c) Analog Devices, Inc.
+ * Copyright (c) 2022 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

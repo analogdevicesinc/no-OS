@@ -3,7 +3,7 @@
  *   @brief  Implementation of LTC6953 Driver.
  *   @author MTinaco (mariel.tinaco@analog.com)
 ********************************************************************************
- * Copyright 2023-2024(c) Analog Devices, Inc.
+ * Copyright (c) 2023-2024 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

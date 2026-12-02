@@ -3,7 +3,7 @@
  *   @brief  IIO EIT example for cn0565 project.
  *   @author Kister Genesis Jimenez (kister.jimenez@analog.com)
 ********************************************************************************
- * Copyright 2023(c) Analog Devices, Inc.
+ * Copyright (c) 2023 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

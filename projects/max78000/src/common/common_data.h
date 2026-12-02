@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by max78000 examples.
  *   @author Victor Pascu (victor.pascu@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

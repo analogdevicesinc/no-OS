@@ -3,7 +3,7 @@
 *   @brief  Implementation of AD5686 Driver.
 *   @author Istvan Csomortani (istvan.csomortani@analog.com)
 *******************************************************************************
-* Copyright 2013, 2020(c) Analog Devices, Inc.
+* Copyright (c) 2013, 2020 Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 *

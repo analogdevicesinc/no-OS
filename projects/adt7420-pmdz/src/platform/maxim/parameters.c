@@ -3,7 +3,7 @@
  *   @brief  Definition of MAXIM platform data used by adt7420-pmdz project.
  *   @author RNechita (ramona.nechita@analog.com)
 ********************************************************************************
- * Copyright 2022(c) Analog Devices, Inc.
+ * Copyright (c) 2022 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

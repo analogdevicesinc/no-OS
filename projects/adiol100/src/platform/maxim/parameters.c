@@ -3,7 +3,7 @@
  *   @brief  ADIOL100 project platform-specific parameters (Maxim).
  *   @author Liviu Stan (liviu.stan@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  Main file for Maxim platform of EVAL-POWRMS project.
  *   @author Robert Budai (robert.budai@analog.com)
 ********************************************************************************
- * Copyright 2025(c) Analog Devices, Inc.
+ * Copyright (c) 2025 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

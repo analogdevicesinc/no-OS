@@ -4,7 +4,7 @@
 *   @author Lucian Sin (Lucian.Sin@analog.com)
 *
 *******************************************************************************
-* Copyright 2014(c) Analog Devices, Inc.
+* Copyright (c) 2014 Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 ******************************************************************************/

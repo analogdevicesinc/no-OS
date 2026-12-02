@@ -3,7 +3,7 @@
  *   @brief  Header file for ad9545 Driver.
  *   @author Jonathan Santos (Jonathan.Santos@analog.com)
 ********************************************************************************
- * Copyright 2024(c) Analog Devices, Inc.
+ * Copyright (c) 2024 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

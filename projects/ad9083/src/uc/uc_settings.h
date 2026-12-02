@@ -3,7 +3,7 @@
  *   @brief  Use Case Settings of AD9083 project.
  *   @author Cristian Pop (cristian.pop@analog.com)
 ********************************************************************************
- * Copyright 2021(c) Analog Devices, Inc.
+ * Copyright (c) 2021 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

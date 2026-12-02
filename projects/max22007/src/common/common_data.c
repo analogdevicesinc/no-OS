@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by MAX22007 example.
  *   @author Janani Sunil (janani.sunil@analog.com)
 ********************************************************************************
- * Copyright 2025(c) Analog Devices, Inc.
+ * Copyright (c) 2025 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

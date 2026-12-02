@@ -3,7 +3,7 @@
  *   @brief  Header file of IIO TMC5240 driver.
  *   @author Kister Genesis Jimenez (kister.jimenez@analog.com)
  *******************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  ******************************************************************************/

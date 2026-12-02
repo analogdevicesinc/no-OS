@@ -4,7 +4,7 @@
  *   @author Dragos Bogdan (dragos.bogdan@analog.com)
  *   @author Jamila Macagba (Jamila.Macagba@analog.com)
 ********************************************************************************
- * Copyright 2020, 2025(c) Analog Devices, Inc.
+ * Copyright (c) 2020, 2025 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

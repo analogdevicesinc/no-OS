@@ -3,7 +3,7 @@
  *   @brief  Implementation of AD799x Driver.
  *   @author DNechita (Dan.Nechita@analog.com)
 ********************************************************************************
- * Copyright 2012(c) Analog Devices, Inc.
+ * Copyright (c) 2012 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/
