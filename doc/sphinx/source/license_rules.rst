@@ -22,9 +22,14 @@ sources and headers::
 
     /* SPDX-License-Identifier: BSD-3-Clause */
 
-For scripts and other ``#``-comment files::
+For scripts and other ``#``-comment files (Python, shell, YAML, ...),
+place the SPDX tag first and the copyright line directly below it,
+immediately after the shebang line (if any). Keep the file's original
+copyright year or year range::
 
+    #!/usr/bin/env python3
     # SPDX-License-Identifier: BSD-3-Clause
+    # Copyright (c) 2026 Analog Devices, Inc.
 
 The SPDX tag is authoritative for that file, and is required for new
 no-OS code because it is precise and machine parsable. Analog Devices'
