@@ -139,10 +139,13 @@ jobs:
         with:
           fetch-depth: 0
       - name: Check license
-        uses: analogdevicesinc/shared-actions/copyright-license-check@main
+        uses: analogdevicesinc/shared-actions/copyright-license-check@1f68898b7512a9034fb9ed21e2daee459b53a73c  # test
         with:
           fail-on-missing: true
           full-scan: false
           file-extensions: c,h,cpp,py,sh
           ignore-file: ${{ github.workspace }}/.github/config/.copyrightignore
           copyright-holder: 'Analog Devices'
+          pr-comment: true
+          valid-licenses: 'BSD-3-Clause'
+          warn-on: 'invalid-license'
