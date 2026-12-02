@@ -1772,8 +1772,6 @@ int ad4170_init(struct ad4170_dev **device,
 
 	switch (dev->id) {
 	case ID_AD4170:
-	case ID_AD4171:
-	case ID_AD4172:
 		prod_id_l_expected = AD4170_PRODUCT_ID_L_VALUE;
 		prod_id_h_expected = AD4170_PRODUCT_ID_H_VALUE;
 		break;
