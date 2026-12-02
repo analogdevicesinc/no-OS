@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 Analog Devices, Inc.
 
 # File name: drivers-alerts.py
 # Author: Popovici Iuliu-Antoniu

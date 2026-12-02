@@ -1,6 +1,5 @@
-# Copyright 2023-2024(c) Analog Devices, Inc.
-#
 # SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2023-2024 Analog Devices, Inc.
 #
 # Configuration file for the Sphinx documentation builder.
 #
