@@ -27,8 +27,8 @@ explain the impact here and add the breaking change label.
 <!--
 Datasheet (with revision and section/table) and PRs this one depends on
 or must be merged together with (for example in the HDL, Linux or
-pyadi-iio repositories), with the merge order. A JIRA link is added
-automatically when the branch name contains the ticket key.
+pyadi-iio repositories), with the merge order. The JIRA ticket key is
+added automatically when the branch name contains it.
 -->
 
 - 📄 **Datasheet:**
