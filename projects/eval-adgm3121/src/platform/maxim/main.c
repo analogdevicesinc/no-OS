@@ -3,7 +3,7 @@
  *   @brief  Main file for Maxim platform of eval-adgm3121 project.
  *   @author Ciobanu Radu (Radu-rares.Ciobanu@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  Tiny RGB565 text renderer for the camera statistics band.
  *   @author Victor Pascu (victor.pascu@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

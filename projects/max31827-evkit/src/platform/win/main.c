@@ -3,7 +3,7 @@
  *   @brief  Main file for the win platform of max31827-evkit project.
  *   @author Radu Sabau (radu.sabau@analog.com)
  *******************************************************************************
- * Copyright 2025(c) Analog Devices, Inc.
+ * Copyright (c) 2025 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  ******************************************************************************/

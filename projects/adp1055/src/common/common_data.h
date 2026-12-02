@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by adp1055 examples.
  *   @author Ivan Gil Mercano (ivangil.mercano@analog.com)
 ********************************************************************************
- * Copyright 2025(c) Analog Devices, Inc.
+ * Copyright (c) 2025 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

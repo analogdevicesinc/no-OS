@@ -3,7 +3,7 @@
  *   @brief  Bit-banged (GPIO) SPI master for MAX78000, no_os_spi platform ops.
  *   @author Victor Pascu (victor.pascu@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -2,7 +2,7 @@
  *   @file   ad9361.c
  *   @brief  Implementation of AD9361 Driver.
 ********************************************************************************
- * Copyright 2014-2015(c) Analog Devices, Inc.
+ * Copyright (c) 2014-2015 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

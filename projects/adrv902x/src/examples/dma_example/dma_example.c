@@ -3,7 +3,7 @@
  *   @brief  DMA example for the adrv902x project
  *   @author GMois (george.mois@analog.com)
 ********************************************************************************
- * Copyright 2023(c) Analog Devices, Inc.
+ * Copyright (c) 2023 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

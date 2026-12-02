@@ -3,7 +3,7 @@
  *   @brief  Header file for the chibios spi driver.
  *   @author Robert Budai (robert.budai@analog.com)
 ********************************************************************************
- * Copyright 2023(c) Analog Devices, Inc.
+ * Copyright (c) 2023 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

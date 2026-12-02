@@ -3,7 +3,7 @@
  *   @brief  Unit tests for MAX17616 IIO Driver (iio_max17616.c)
  *   @author Carlos Jones (carlosjr.jones@analog.com)
  *******************************************************************************
- * Copyright 2025(c) Analog Devices, Inc.
+ * Copyright (c) 2025 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  ******************************************************************************/

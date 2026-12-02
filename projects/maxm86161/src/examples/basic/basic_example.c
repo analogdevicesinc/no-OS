@@ -3,7 +3,7 @@
  *   @brief  Basic example for the MAXM86161 driver.
  *   @author Jan Carlo Roleda (jancarlo.roleda@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

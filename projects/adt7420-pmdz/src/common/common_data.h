@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by adt7420-pmdz examples.
  *   @author RNechita (ramona.nechita@analog.com)
 ********************************************************************************
- * Copyright 2022(c) Analog Devices, Inc.
+ * Copyright (c) 2022 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

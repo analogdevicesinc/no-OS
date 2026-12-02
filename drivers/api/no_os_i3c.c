@@ -3,7 +3,7 @@
  *   @brief  Implementation of the I3C Interface
  *   @author Jorge Marques (jorge.marques@analog.com)
 ********************************************************************************
- * Copyright 2024(c) Analog Devices, Inc.
+ * Copyright (c) 2024 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

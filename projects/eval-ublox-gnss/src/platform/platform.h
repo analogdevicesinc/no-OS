@@ -3,7 +3,7 @@
  *   @brief  Header file of platform configuration.
  *   @author Radu Etz (radu.etz@analog.com)
 ********************************************************************************
- * Copyright 2025(c) Analog Devices, Inc.
+ * Copyright (c) 2025 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

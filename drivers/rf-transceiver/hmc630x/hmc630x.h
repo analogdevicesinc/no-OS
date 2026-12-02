@@ -3,7 +3,7 @@
  *   @brief  hmc6300 and hmc6301 device driver header.
  *   @author Darius Berghe (darius.berghe@analog.com)
 ********************************************************************************
- * Copyright 2022(c) Analog Devices, Inc.
+ * Copyright (c) 2022 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  Header file of ADE7978 Driver.
  *   @author REtz (radu.etz@analog.com)
 ********************************************************************************
- * Copyright 2024(c) Analog Devices, Inc.
+ * Copyright (c) 2024 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

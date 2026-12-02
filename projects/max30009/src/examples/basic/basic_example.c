@@ -3,7 +3,7 @@
  *   @brief  Basic example for MAX30009 Bioimpedance Measurement
  *   @author Edelweise Escala (edelweise.escala@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

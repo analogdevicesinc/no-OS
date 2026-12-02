@@ -3,7 +3,7 @@
  *   @brief  Header file of the AD5933 IIO driver.
  *   @author Mark John Lerry Casero (markjohnlerry.casero@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -2,7 +2,7 @@
 /*
  * ADRV904x RF Transceiver
  *
- * Copyright 2020-2023 Analog Devices Inc.
+ * Copyright (c) 2020-2023 Analog Devices, Inc.
  */
 
 #include "adrv904x_cpu_device_profile_types.h"

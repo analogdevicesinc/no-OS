@@ -3,7 +3,7 @@
  *   @brief  Main file for the Maxim platform of EVAL-ADE9430 project.
  *   @author RaduE (radu.etz@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

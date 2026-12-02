@@ -3,7 +3,7 @@
  *   @brief  Header file of AD9523 Driver.
  *   @author DBogdan (dragos.bogdan@analog.com)
  ********************************************************************************
- * Copyright 2012-2016(c) Analog Devices, Inc.
+ * Copyright (c) 2012-2016 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *

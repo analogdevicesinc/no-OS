@@ -3,7 +3,7 @@
  *   @brief  Header file for RTC functions
  *   @author Ramon Miguel Imbao (ramonmiguel.imbao@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

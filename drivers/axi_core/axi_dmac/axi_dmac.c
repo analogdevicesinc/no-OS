@@ -4,7 +4,7 @@
  *   @author DBogdan (dragos.bogdan@analog.com)
  *   @author Vilmos-Csaba Jozsa (vilmoscsaba.jozsa@analog.com)
 ********************************************************************************
- * Copyright 2018-2026(c) Analog Devices, Inc.
+ * Copyright (c) 2018-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

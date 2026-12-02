@@ -3,7 +3,7 @@
  *   @brief  Implementation of maxim initialization functions.
  *   @author GMois (george.mois@analog.com)
 ********************************************************************************
- * Copyright 2022(c) Analog Devices, Inc.
+ * Copyright (c) 2022 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

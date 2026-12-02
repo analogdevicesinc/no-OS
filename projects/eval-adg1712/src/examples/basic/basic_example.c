@@ -3,7 +3,7 @@
  *   @brief  BASIC example source file for eval-adg1712 project
  *   @author GhisaA (Alexandru-nicolae.Ghisa@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

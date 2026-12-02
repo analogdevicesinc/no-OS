@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by eval-adgm3121 example.
  *   @author Ciobanu Radu (Radu-rares.Ciobanu@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

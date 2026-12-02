@@ -3,7 +3,7 @@
  *   @brief  Implementation of ADF5902 IIO Driver.
  *   @author Antoniu Miclaus (antoniu.miclaus@analog.com)
 ********************************************************************************
- * Copyright 2021(c) Analog Devices, Inc.
+ * Copyright (c) 2021 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *

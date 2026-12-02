@@ -3,7 +3,7 @@
  *   @brief  Header file of AD7768 Driver.
  *   @author DBogdan (dragos.bogdan@analog.com)
 ********************************************************************************
- * Copyright 2016(c) Analog Devices, Inc.
+ * Copyright (c) 2016 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  ADuCM3029 platform initialization source.
  *   @author Andrei Drimbarean (Andrei.Drimbarean@analog.com)
 ********************************************************************************
- * Copyright 2020(c) Analog Devices, Inc.
+ * Copyright (c) 2020 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/
