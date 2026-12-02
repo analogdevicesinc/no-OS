@@ -44,6 +44,9 @@
 #include "no_os_axi_io.h"
 #include "jesd204_clk.h"
 #include "parameters.h"
+#ifdef AD9088_SIM_GPIO_JESD
+#include "sim_fpga_jesd.h"
+#endif
 
 /*
  * Sides the example drives.
@@ -260,7 +263,7 @@ static const unsigned int deframer_link_id[LOOPBACK_SIDES] = {
 	DEFRAMER_LINK_B0_TX,
 };
 
-#if RX_LINK_RECOVER
+#if RX_LINK_RECOVER && !defined(AD9088_SIM_GPIO_JESD)
 /*
  * The core's own state names. Both tables are non-static in axi_jesd204_rx.c but
  * appear in no header, so they are declared rather than copied - a copy is what
@@ -819,6 +822,10 @@ int dma_example_main(void)
 	struct jesd204_clk tx_jesd_clk = {0};
 	struct axi_jesd204_rx *rx_jesd;
 	struct axi_jesd204_tx *tx_jesd;
+#ifdef AD9088_SIM_GPIO_JESD
+	struct jesd204_dev *rx_fpga_jdev;
+	struct jesd204_dev *tx_fpga_jdev;
+#endif
 	uint32_t do_status;
 	struct adf4382_dev *adf4382_dev;
 	struct hmc7044_dev *hmc7044_dev;
@@ -932,6 +939,18 @@ int dma_example_main(void)
 	tx_lane_clk.dev_desc = &tx_jesd_clk;
 	tx_jesd204_ip.lane_clk = &tx_lane_clk;
 
+#ifdef AD9088_SIM_GPIO_JESD
+	/* Link cores off the bus: GPIO-driven stand-ins take their place. */
+	ret = sim_fpga_jesd_init(&rx_fpga_jdev, false);
+	if (!ret)
+		ret = sim_fpga_jesd_init(&tx_fpga_jdev, true);
+	if (ret) {
+		pr_info("GPIO JESD stand-in initialization failed\n");
+		goto error_rx_adxcvr;
+	}
+	rx_jesd = NULL;
+	tx_jesd = NULL;
+#else
 	ret = axi_jesd204_rx_init(&rx_jesd, &rx_jesd204_ip);
 	if (ret) {
 		pr_info("JESD RX initialization failed\n");
@@ -945,6 +964,7 @@ int dma_example_main(void)
 		goto error_rx_jesd;
 	}
 	tx_jesd_clk.jesd_tx = tx_jesd;
+#endif
 
 	/*
 	 * Left off: the readback shows every complex filter bypassed
@@ -1001,12 +1021,20 @@ int dma_example_main(void)
 			.jdev = hmc7044_dev->jdev,
 		},
 		{
+#ifdef AD9088_SIM_GPIO_JESD
+			.jdev = rx_fpga_jdev,
+#else
 			.jdev = rx_jesd->jdev,
+#endif
 			.link_ids = {FRAMER_LINK_A0_RX},
 			.links_number = 1,
 		},
 		{
+#ifdef AD9088_SIM_GPIO_JESD
+			.jdev = tx_fpga_jdev,
+#else
 			.jdev = tx_jesd->jdev,
+#endif
 			.link_ids = {DEFRAMER_LINK_A0_TX},
 			.links_number = 1,
 		},
@@ -1039,7 +1067,7 @@ int dma_example_main(void)
 		goto error_topology;
 	}
 
-#if RX_LINK_RECOVER
+#if RX_LINK_RECOVER && !defined(AD9088_SIM_GPIO_JESD)
 	/*
 	 * Before anything is derived from the link, so a receiver MCS left in
 	 * WAIT_BS is reported here rather than surfacing as a capture timeout a
@@ -1159,8 +1187,10 @@ int dma_example_main(void)
 	/* Keep the DAC quiet until the transmit buffer is in place. */
 	axi_dac_set_datasel(tx_dac, -1, AXI_DAC_DATA_SEL_ZERO);
 
+#ifndef AD9088_SIM_GPIO_JESD
 	axi_jesd204_tx_status_read(tx_jesd);
 	axi_jesd204_rx_status_read(rx_jesd);
+#endif
 
 
 
@@ -1303,9 +1333,11 @@ error_topology:
 error_ad9088:
 	ad9088_remove(ad9088_phy);
 error_tx_jesd:
-	axi_jesd204_tx_remove(tx_jesd);
+	if (tx_jesd)
+		axi_jesd204_tx_remove(tx_jesd);
 error_rx_jesd:
-	axi_jesd204_rx_remove(rx_jesd);
+	if (rx_jesd)
+		axi_jesd204_rx_remove(rx_jesd);
 error_rx_adxcvr:
 #ifndef CONFIG_ALTERA_PLATFORM_NIOSV
 	adxcvr_remove(rx_adxcvr);

@@ -81,6 +81,16 @@ if(AD9088_SIM)
         ${NO_OS_DIR}/drivers/platform/altera
     )
     target_compile_definitions(no-os PRIVATE altera_irq_ops=sim_irq_ops)
+    # Test of a design whose link cores are off the bus: GPIO-driven
+    # stand-ins replace rx_jesd / tx_jesd in the basic example.
+    option(AD9088_SIM_GPIO_JESD "Simulation: GPIO-driven link-core stand-ins" OFF)
+    if(AD9088_SIM_GPIO_JESD)
+        target_sources(ad9088 PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/sim/sim_fpga_jesd.c)
+        target_compile_definitions(ad9088 PRIVATE AD9088_SIM_GPIO_JESD)
+        target_include_directories(ad9088 PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/sim)
+    endif()
     target_link_options(ad9088 PRIVATE
         -Wl,--wrap=no_os_axi_io_read
         -Wl,--wrap=no_os_axi_io_write

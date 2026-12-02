@@ -40,6 +40,9 @@
 #include "jesd204.h"
 #include "axi_adxcvr.h"
 #include "jesd204_clk.h"
+#ifdef AD9088_SIM_GPIO_JESD
+#include "sim_fpga_jesd.h"
+#endif
 
 /**
  * @brief Basic example main execution.
@@ -54,6 +57,10 @@ int basic_example_main()
 	struct adf4030_dev *adf4030_dev;
 	struct axi_jesd204_rx *rx_jesd;
 	struct axi_jesd204_tx *tx_jesd;
+#ifdef AD9088_SIM_GPIO_JESD
+	struct jesd204_dev *rx_fpga_jdev;
+	struct jesd204_dev *tx_fpga_jdev;
+#endif
 #ifndef CONFIG_ALTERA_PLATFORM_NIOSV
 	/*
 	 * The Agilex 5 bitstream does have an ADI adxcvr control core per
@@ -152,6 +159,18 @@ int basic_example_main()
 	tx_lane_clk.dev_desc = &tx_jesd_clk;
 	tx_jesd204_ip.lane_clk = &tx_lane_clk;
 
+#ifdef AD9088_SIM_GPIO_JESD
+	/* Link cores off the bus: GPIO-driven stand-ins take their place. */
+	ret = sim_fpga_jesd_init(&rx_fpga_jdev, false);
+	if (!ret)
+		ret = sim_fpga_jesd_init(&tx_fpga_jdev, true);
+	if (ret) {
+		pr_info("GPIO JESD stand-in initialization failed\n");
+		goto error_rx_adxcvr;
+	}
+	rx_jesd = NULL;
+	tx_jesd = NULL;
+#else
 	ret = axi_jesd204_rx_init(&rx_jesd, &rx_jesd204_ip);
 	if (ret) {
 		pr_info("JESD RX initialization failed\n");
@@ -165,6 +184,7 @@ int basic_example_main()
 		goto error_rx_jesd;
 	}
 	tx_jesd_clk.jesd_tx = tx_jesd;
+#endif
 
 	ret = ad9088_init(&ad9088_phy, &ad9088_ip);
 	if (ret) {
@@ -189,12 +209,20 @@ int basic_example_main()
 			.links_number = 2,
 		},
 		{
+#ifdef AD9088_SIM_GPIO_JESD
+			.jdev = rx_fpga_jdev,
+#else
 			.jdev = rx_jesd->jdev,
+#endif
 			.link_ids = {FRAMER_LINK_A0_RX},
 			.links_number = 1,
 		},
 		{
+#ifdef AD9088_SIM_GPIO_JESD
+			.jdev = tx_fpga_jdev,
+#else
 			.jdev = tx_jesd->jdev,
+#endif
 			.link_ids = {DEFRAMER_LINK_A0_TX},
 			.links_number = 1,
 		},
@@ -222,8 +250,10 @@ int basic_example_main()
 		goto error_topology;
 	}
 
+#ifndef AD9088_SIM_GPIO_JESD
 	axi_jesd204_tx_status_read(tx_jesd);
 	axi_jesd204_rx_status_read(rx_jesd);
+#endif
 
 	/*
 	 * Converter-side view of the same links, per lane. The FPGA status above
@@ -325,9 +355,11 @@ error_topology:
 error_ad9088:
 	ad9088_remove(ad9088_phy);
 error_tx_jesd:
-	axi_jesd204_tx_remove(tx_jesd);
+	if (tx_jesd)
+		axi_jesd204_tx_remove(tx_jesd);
 error_rx_jesd:
-	axi_jesd204_rx_remove(rx_jesd);
+	if (rx_jesd)
+		axi_jesd204_rx_remove(rx_jesd);
 error_rx_adxcvr:
 #ifndef CONFIG_ALTERA_PLATFORM_NIOSV
 	adxcvr_remove(rx_adxcvr);
