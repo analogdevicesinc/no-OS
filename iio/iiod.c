@@ -367,6 +367,7 @@ static void conn_clean_state(struct iiod_conn_priv *conn)
 	memset(&conn->cmd_data, 0, sizeof(conn->cmd_data));
 	memset(&conn->res, 0, sizeof(conn->res));
 	memset(&conn->nb_buf, 0, sizeof(conn->nb_buf));
+	memset(conn->parser_buf, 0, sizeof(conn->parser_buf));
 
 	conn->res.buf.buf = NULL;
 	conn->res.buf.idx = 0;
@@ -699,8 +700,14 @@ static int32_t iiod_read_line(struct iiod_desc *desc,
 		if (ret == -EAGAIN || ret == 0)
 			return -EAGAIN;
 
-		if (NO_OS_IS_ERR_VALUE(ret))
+		if (NO_OS_IS_ERR_VALUE(ret)) {
+			/* On timeout errors, clear parser buffer to prevent
+			 * stale data from corrupting subsequent requests */
+			if (ret == -ETIMEDOUT) {
+				memset(conn->parser_buf, 0, sizeof(conn->parser_buf));
+			}
 			goto end;
+		}
 
 		if (conn->parser_idx == 0 && (*ch == '\n' || *ch == '\r'))
 			continue ;
