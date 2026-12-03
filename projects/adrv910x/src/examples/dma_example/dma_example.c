@@ -14,6 +14,7 @@
 
 #include "common_data.h"
 #include "dma_example.h"
+#include "adi_adrv910x_ssi.h"
 
 #include "no_os_print_log.h"
 #include "no_os_error.h"
@@ -36,6 +37,61 @@ static void adrv910x_tx_dds(struct adrv910x_rf_phy *phy)
 	/* Let the signal settle before any capture */
 	no_os_mdelay(1000);
 }
+
+#ifdef ADRV910X_SSI_RAMP_TEST
+/*
+ * Check the RX SSI of one port with a known pattern: the device sends a 16-bit
+ * ramp on the SSI and the AXI ADC core checks it on every sample (PN monitor).
+ * This verifies the data interface bit by bit, independently of the RF path.
+ */
+static int adrv910x_ssi_ramp_test(struct adrv910x_rf_phy *phy, uint32_t port)
+{
+	const deviceProfile_t *profile = &phy->device_profile->profilePS1;
+	const ssiConfig_t *ssi = &profile->rxConfig[port].rxSsiConfig;
+	struct axi_adc *adc = *adrv910x_rx_adc(phy, port);
+	adi_adrv910x_RxSsiTestModeCfg_t cfg = {
+		.testData = ADI_ADRV910X_SSI_TESTMODE_DATA_RAMP_16_BIT,
+	};
+	uint32_t cntrl_3[ADRV9001_I_Q_CHANNELS];
+	uint32_t status;
+	uint32_t ch;
+	int ret, err;
+
+	for (ch = 0; ch < adc->num_channels; ch++)
+		axi_adc_read(adc, AXI_ADC_REG_CHAN_CNTRL_3(ch), &cntrl_3[ch]);
+
+	ret = api_call(phy, adi_adrv910x_ssi_Rx_TestMode_Configure,
+		       phy->channels[port]->number, ssi->ssiType,
+		       ssi->ssiDataFormatSel, &cfg);
+	if (ret)
+		return ret;
+
+	err = axi_adc_pn_mon(adc, AXI_ADC_PN_RAMP_16, 10);
+	printf("SSI_RAMP_TEST %s (%s, %u lane(s), %s): %s\n",
+	       axi_rx[port].adc_init.name,
+	       ssi->ssiType == SSI_TYPE_CMOS ? "CMOS" : "LVDS",
+	       ssi->numLaneSel == SSI_4_LANE ? 4 :
+	       ssi->numLaneSel == SSI_2_LANE ? 2 : 1,
+	       ssi->ddrEn ? "DDR" : "SDR", err ? "FAIL" : "PASS");
+	for (ch = 0; err && ch < adc->num_channels; ch++) {
+		axi_adc_read(adc, AXI_ADC_REG_CHAN_STATUS(ch), &status);
+		printf("  channel %lu: status 0x%02lx%s%s\n", (unsigned long)ch,
+		       (unsigned long)status,
+		       (status & AXI_ADC_PN_OOS) ? " PN_OOS" : "",
+		       (status & AXI_ADC_PN_ERR) ? " PN_ERR" : "");
+	}
+
+	/* Back to normal data */
+	cfg.testData = ADI_ADRV910X_SSI_TESTMODE_DATA_NORMAL;
+	ret = api_call(phy, adi_adrv910x_ssi_Rx_TestMode_Configure,
+		       phy->channels[port]->number, ssi->ssiType,
+		       ssi->ssiDataFormatSel, &cfg);
+	for (ch = 0; ch < adc->num_channels; ch++)
+		axi_adc_write(adc, AXI_ADC_REG_CHAN_CNTRL_3(ch), cntrl_3[ch]);
+
+	return ret ? ret : (err ? -EIO : 0);
+}
+#endif
 
 /* Capture ADC_BUFFER_SAMPLES I/Q pairs of one RX port into its buffer */
 static int adrv910x_capture(struct adrv910x_rf_phy *phy, uint32_t port)
@@ -102,6 +158,11 @@ int example_main(void)
 	for (c = 0; c < ADRV910X_RX_MAX; c++) {
 		if (!phy.channels[c]->enabled)
 			continue;
+
+#ifdef ADRV910X_SSI_RAMP_TEST
+		/* A failure is reported but the capture still runs */
+		adrv910x_ssi_ramp_test(&phy, c);
+#endif
 
 		ret = adrv910x_capture(&phy, c);
 		if (ret) {
