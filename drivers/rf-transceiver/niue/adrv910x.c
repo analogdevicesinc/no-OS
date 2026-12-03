@@ -844,6 +844,10 @@ static int __adrv910x_init(struct adrv910x_rf_phy *phy)
 	if (ret)
 		goto error;
 
+	ret = adrv910x_intf_tuning(phy);
+	if (ret)
+		goto error;
+
 	return 0;
 
 error:

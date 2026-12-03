@@ -15,6 +15,7 @@
 
 #include "axi_adc_core.h"
 #include "adrv910x.h"
+#include "adi_adrv910x_ssi.h"
 
 /*
  * The RX1, RX2 and TX cores are register windows of the same axi_adrv9001 IP,
@@ -24,6 +25,8 @@
 #define ADI_TX1_REG_OFF			0x2000
 #define ADI_TX_REG_RATE			0x4c
 #define ADI_TX_REG_CTRL_2		0x48
+#define ADI_TX_REG_CTRL_1		0x44
+#define ADI_TX_REG_CHAN_CTRL_7(c)	(0x0418 + (c) * 0x40)
 #define R1_MODE				NO_OS_BIT(2)
 #define TX_R1_MODE			NO_OS_BIT(5)
 
@@ -278,6 +281,372 @@ int adrv910x_axi_ssi_configure(struct adrv910x_rf_phy *phy)
 	}
 
 	no_os_mdelay(100);
+
+	return 0;
+}
+
+/*
+ * SSI interface tuning, ported from the navassa (ADRV9002) driver. For each
+ * enabled port, a test pattern is sent over the SSI while sweeping the clock
+ * and data delays of the port: the device generates it for RX and the AXI ADC
+ * core checks it, the AXI DAC core generates it for TX and the device checks
+ * it. The clock delay with the widest passing data delay window is kept, with
+ * the data delay in the middle of that window.
+ */
+#define ADRV910X_SSI_DELAYS		8
+/* AXI channels per core: I and Q */
+#define ADRV910X_AXI_IQ_CHANNELS	2
+
+static const char *adrv910x_port_name(uint32_t port)
+{
+	if (port == ADRV910X_TX)
+		return "TX";
+
+	return port ? "RX2" : "RX1";
+}
+
+static const ssiConfig_t *adrv910x_port_ssi(const struct adrv910x_rf_phy *phy,
+		uint32_t port)
+{
+	const deviceProfile_t *profile = &phy->device_profile->profilePS1;
+	const struct adrv910x_chan *chan = phy->channels[port];
+
+	if (port == ADRV910X_TX)
+		return &profile->txConfig[chan->idx].txSsiConfig;
+
+	return &profile->rxConfig[chan->idx].rxSsiConfig;
+}
+
+/* Same choice as navassa: nibble ramp in CMOS, PRBS in LVDS */
+static adi_adrv910x_SsiTestModeData_e
+adrv910x_intf_test_pattern(const struct adrv910x_rf_phy *phy, uint32_t port)
+{
+	if (adrv910x_port_ssi(phy, port)->ssiType == SSI_TYPE_CMOS)
+		return ADI_ADRV910X_SSI_TESTMODE_DATA_RAMP_NIBBLE;
+	if (port != ADRV910X_TX)
+		return ADI_ADRV910X_SSI_TESTMODE_DATA_PRBS15;
+	/* low rate profiles do not play well with PRBS15 in the TX checker */
+	if (phy->channels[port]->rate < 1000000)
+		return ADI_ADRV910X_SSI_TESTMODE_DATA_PRBS7;
+
+	return ADI_ADRV910X_SSI_TESTMODE_DATA_PRBS15;
+}
+
+static int adrv910x_intf_test_cfg(const struct adrv910x_rf_phy *phy,
+				  uint32_t port, bool stop)
+{
+	const ssiConfig_t *ssi = adrv910x_port_ssi(phy, port);
+	const struct adrv910x_chan *chan = phy->channels[port];
+	adi_adrv910x_SsiTestModeData_e data = stop ?
+					      ADI_ADRV910X_SSI_TESTMODE_DATA_NORMAL :
+					      adrv910x_intf_test_pattern(phy, port);
+
+	if (port == ADRV910X_TX) {
+		adi_adrv910x_TxSsiTestModeCfg_t cfg = { .testData = data };
+
+		return api_call(phy, adi_adrv910x_Ssi_Tx_TestMode_Configure,
+				chan->number, ssi->ssiType,
+				ssi->ssiDataFormatSel, &cfg);
+	} else {
+		adi_adrv910x_RxSsiTestModeCfg_t cfg = { .testData = data };
+
+		return api_call(phy, adi_adrv910x_ssi_Rx_TestMode_Configure,
+				chan->number, ssi->ssiType,
+				ssi->ssiDataFormatSel, &cfg);
+	}
+}
+
+static int adrv910x_intf_change_delay(const struct adrv910x_rf_phy *phy,
+				      uint32_t port, uint8_t clk, uint8_t data)
+{
+	adi_adrv910x_SsiCalibrationCfg_t delays = { 0 };
+	const struct adrv910x_chan *chan = phy->channels[port];
+
+	if (port == ADRV910X_TX) {
+		delays.txClkDelay = clk;
+		delays.txIDataDelay = data;
+		delays.txQDataDelay = data;
+		delays.txStrobeDelay = data;
+	} else {
+		delays.rxClkDelay[chan->idx] = clk;
+		delays.rxIDataDelay[chan->idx] = data;
+		delays.rxQDataDelay[chan->idx] = data;
+		delays.rxStrobeDelay[chan->idx] = data;
+	}
+
+	return api_call(phy, adi_adrv910x_Ssi_Delay_Configure,
+			adrv910x_port_ssi(phy, port)->ssiType, &delays);
+}
+
+/*
+ * Resynchronize the TX SSI after a delay change, as navassa does: reading the
+ * TX SSI status with the fixed pattern keeps the HDL in sync on LVDS. In CMOS
+ * the same call runs a debug capture that does not complete here, so it is
+ * only done for LVDS.
+ */
+static int adrv910x_tx_fixup(const struct adrv910x_rf_phy *phy)
+{
+	const struct adrv910x_chan *chan = phy->channels[ADRV910X_TX];
+	const ssiConfig_t *ssi = adrv910x_port_ssi(phy, ADRV910X_TX);
+	adi_adrv910x_TxSsiTestModeCfg_t cfg = {
+		.testData = ADI_ADRV910X_SSI_TESTMODE_DATA_FIXED_PATTERN,
+	};
+	adi_adrv910x_TxSsiTestModeStatus_t dummy;
+
+	if (ssi->ssiType != SSI_TYPE_LVDS)
+		return 0;
+
+	return api_call(phy, adi_adrv910x_Ssi_Tx_TestMode_Status_Inspect,
+			chan->number, ssi->ssiType, ssi->ssiDataFormatSel,
+			&cfg, &dummy);
+}
+
+/* Returns 1 if the pattern was received with errors, 0 if not */
+static int adrv910x_intf_check(const struct adrv910x_rf_phy *phy,
+			       uint32_t port)
+{
+	uint32_t off = adrv910x_axi_port_off(port);
+	uint32_t reg, c;
+	int ret;
+
+	if (port == ADRV910X_TX) {
+		const struct adrv910x_chan *chan = phy->channels[port];
+		const ssiConfig_t *ssi = adrv910x_port_ssi(phy, port);
+		adi_adrv910x_TxSsiTestModeCfg_t cfg = {
+			.testData = adrv910x_intf_test_pattern(phy, port),
+		};
+		adi_adrv910x_TxSsiTestModeStatus_t status = { 0 };
+
+		ret = api_call(phy, adi_adrv910x_Ssi_Tx_TestMode_Status_Inspect,
+			       chan->number, ssi->ssiType,
+			       ssi->ssiDataFormatSel, &cfg, &status);
+		if (ret)
+			return ret;
+
+		return status.dataError ? 1 : 0;
+	}
+
+	for (c = 0; c < ADRV910X_AXI_IQ_CHANNELS; c++)
+		axi_adc_write(phy->rx1_adc,
+			      AIM_AXI_REG(off, AXI_ADC_REG_CHAN_STATUS(c)),
+			      AXI_ADC_PN_ERR | AXI_ADC_PN_OOS);
+
+	no_os_udelay(5000);
+
+	for (c = 0; c < ADRV910X_AXI_IQ_CHANNELS; c++) {
+		axi_adc_read(phy->rx1_adc,
+			     AIM_AXI_REG(off, AXI_ADC_REG_CHAN_STATUS(c)), &reg);
+		if (reg)
+			return 1;
+	}
+
+	return 0;
+}
+
+/* Select the test pattern in the AXI core of the port */
+static void adrv910x_axi_test_pattern_set(const struct adrv910x_rf_phy *phy,
+		uint32_t port, uint32_t *saved)
+{
+	adi_adrv910x_SsiTestModeData_e data = adrv910x_intf_test_pattern(phy,
+					      port);
+	uint32_t off = adrv910x_axi_port_off(port);
+	uint32_t c, sel;
+
+	for (c = 0; c < ADRV910X_AXI_IQ_CHANNELS; c++) {
+		if (port == ADRV910X_TX) {
+			/* DAC data source: 10 ramp nibble, 7 PN15, 6 PN7 */
+			sel = data == ADI_ADRV910X_SSI_TESTMODE_DATA_RAMP_NIBBLE ?
+			      10 : (data == ADI_ADRV910X_SSI_TESTMODE_DATA_PRBS7 ?
+				    6 : 7);
+			axi_adc_read(phy->rx1_adc,
+				     AIM_AXI_REG(off, ADI_TX_REG_CHAN_CTRL_7(c)),
+				     &saved[c]);
+			axi_adc_write(phy->rx1_adc,
+				      AIM_AXI_REG(off, ADI_TX_REG_CHAN_CTRL_7(c)),
+				      sel);
+		} else {
+			sel = data == ADI_ADRV910X_SSI_TESTMODE_DATA_RAMP_NIBBLE ?
+			      AXI_ADC_PN_RAMP_NIBBLE : AXI_ADC_PN15;
+			axi_adc_read(phy->rx1_adc,
+				     AIM_AXI_REG(off, AXI_ADC_REG_CHAN_CNTRL_3(c)),
+				     &saved[c]);
+			axi_adc_write(phy->rx1_adc,
+				      AIM_AXI_REG(off, AXI_ADC_REG_CHAN_CNTRL_3(c)),
+				      AXI_ADC_ADC_PN_SEL(sel));
+		}
+	}
+
+	if (port == ADRV910X_TX)
+		axi_adc_write(phy->rx1_adc, AIM_AXI_REG(off, ADI_TX_REG_CTRL_1), 1);
+}
+
+static void adrv910x_axi_test_pattern_restore(const struct adrv910x_rf_phy *phy,
+		uint32_t port, const uint32_t *saved)
+{
+	uint32_t off = adrv910x_axi_port_off(port);
+	uint32_t reg = port == ADRV910X_TX ? ADI_TX_REG_CHAN_CTRL_7(0) :
+		       AXI_ADC_REG_CHAN_CNTRL_3(0);
+	uint32_t c;
+
+	for (c = 0; c < ADRV910X_AXI_IQ_CHANNELS; c++)
+		axi_adc_write(phy->rx1_adc, AIM_AXI_REG(off, reg + c * 0x40),
+			      saved[c]);
+
+	if (port == ADRV910X_TX)
+		axi_adc_write(phy->rx1_adc, AIM_AXI_REG(off, ADI_TX_REG_CTRL_1), 1);
+}
+
+/* Longest run of passing points in a row of the sweep */
+static int adrv910x_intf_find_window(const uint8_t *field, uint8_t *start)
+{
+	int i, cnt = 0, begin = -1, max_cnt = 0;
+
+	for (i = 0; i < ADRV910X_SSI_DELAYS; i++) {
+		if (!field[i]) {
+			if (begin == -1)
+				begin = i;
+			cnt++;
+			continue;
+		}
+
+		if (cnt > max_cnt) {
+			max_cnt = cnt;
+			*start = begin;
+		}
+		begin = -1;
+		cnt = 0;
+	}
+
+	if (cnt > max_cnt) {
+		max_cnt = cnt;
+		*start = begin;
+	}
+
+	return max_cnt;
+}
+
+static int adrv910x_intf_tune_port(const struct adrv910x_rf_phy *phy,
+				   uint32_t port, uint8_t *clk_delay,
+				   uint8_t *data_delay)
+{
+	uint8_t field[ADRV910X_SSI_DELAYS][ADRV910X_SSI_DELAYS] = { 0 };
+	uint32_t saved[ADRV910X_AXI_IQ_CHANNELS];
+	const bool tx = port == ADRV910X_TX;
+	uint8_t clk, data, start = 0;
+	int ret, cnt, max_cnt = 0;
+
+	adrv910x_axi_test_pattern_set(phy, port, saved);
+
+	if (!tx) {
+		ret = adrv910x_intf_test_cfg(phy, port, false);
+		if (ret)
+			goto restore;
+	}
+
+	for (clk = 0; clk < ADRV910X_SSI_DELAYS; clk++) {
+		for (data = 0; data < ADRV910X_SSI_DELAYS; data++) {
+			ret = adrv910x_intf_change_delay(phy, port, clk, data);
+			if (ret)
+				goto restore;
+
+			if (tx) {
+				ret = adrv910x_tx_fixup(phy);
+				if (ret)
+					goto restore;
+				/* restarting the test resets its counters */
+				ret = adrv910x_intf_test_cfg(phy, port, false);
+				if (ret)
+					goto restore;
+			}
+
+			ret = adrv910x_intf_check(phy, port);
+			if (ret < 0)
+				goto restore;
+
+			field[clk][data] = ret;
+		}
+	}
+
+	pr_info("%s SSI tuning (clk delay rows, data delay columns, o = pass):\n",
+		adrv910x_port_name(port));
+	for (clk = 0; clk < ADRV910X_SSI_DELAYS; clk++) {
+		char row[ADRV910X_SSI_DELAYS + 1];
+
+		for (data = 0; data < ADRV910X_SSI_DELAYS; data++)
+			row[data] = field[clk][data] ? '#' : 'o';
+		row[ADRV910X_SSI_DELAYS] = '\0';
+		pr_info("  clk %u: %s\n", clk, row);
+
+		cnt = adrv910x_intf_find_window(field[clk], &start);
+		if (cnt > max_cnt) {
+			max_cnt = cnt;
+			*clk_delay = clk;
+			*data_delay = start + cnt / 2;
+		}
+	}
+
+	ret = max_cnt ? 0 : -EIO;
+
+restore:
+	adrv910x_intf_test_cfg(phy, port, true);
+	adrv910x_axi_test_pattern_restore(phy, port, saved);
+
+	return ret;
+}
+
+/**
+ * @brief Tune the SSI clock and data delays of every enabled port and apply
+ *        the result. Called by the driver once the AXI cores are configured.
+ * @param phy - The device structure.
+ * @return 0 in case of success, negative error code otherwise.
+ */
+int adrv910x_intf_tuning(struct adrv910x_rf_phy *phy)
+{
+	adi_adrv910x_SsiCalibrationCfg_t delays = { 0 };
+	uint8_t clk_delay = 0, data_delay = 0;
+	uint32_t port;
+	int ret;
+
+	for (port = 0; port < ADRV910X_CHAN_MAX; port++) {
+		const struct adrv910x_chan *chan = phy->channels[port];
+
+		if (!chan || !chan->enabled)
+			continue;
+
+		/*
+		 * A port that cannot be tuned keeps the default delays: the
+		 * interface may still work, so this is not fatal.
+		 */
+		ret = adrv910x_intf_tune_port(phy, port, &clk_delay, &data_delay);
+		if (ret) {
+			pr_warning("%s SSI tuning failed (%d), keeping the default delays\n",
+				   adrv910x_port_name(port), ret);
+			continue;
+		}
+
+		pr_info("%s SSI tuning: clk delay %u, data delay %u\n",
+			adrv910x_port_name(port), clk_delay, data_delay);
+
+		if (port == ADRV910X_TX) {
+			delays.txClkDelay = clk_delay;
+			delays.txIDataDelay = data_delay;
+			delays.txQDataDelay = data_delay;
+			delays.txStrobeDelay = data_delay;
+		} else {
+			delays.rxClkDelay[chan->idx] = clk_delay;
+			delays.rxIDataDelay[chan->idx] = data_delay;
+			delays.rxQDataDelay[chan->idx] = data_delay;
+			delays.rxStrobeDelay[chan->idx] = data_delay;
+		}
+	}
+
+	ret = api_call(phy, adi_adrv910x_Ssi_Delay_Configure, phy->ssi_type,
+		       &delays);
+	if (ret)
+		return ret;
+
+	if (phy->channels[ADRV910X_TX]->enabled)
+		return adrv910x_tx_fixup(phy);
 
 	return 0;
 }
