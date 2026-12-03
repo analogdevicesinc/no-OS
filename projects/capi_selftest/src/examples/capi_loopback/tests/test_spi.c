@@ -805,10 +805,13 @@ static int spi_data(void)
 }
 
 /*
- * SPI_HAS_IRQ and SPI_HAS_DMA are mutually exclusive: the controller is
- * configured for exactly one async delivery mode per build (via SPI_EXTRA_INIT
- * and dma_handle in common_data). Async and abort are therefore gated per mode,
- * so only the entries matching the configured delivery run; the rest skip.
+ * SPI_HAS_IRQ and SPI_HAS_DMA are independent availability flags from the
+ * platform parameters.h. Each async/abort entry skips only when its own
+ * delivery mode is unavailable, so a platform with both modes runs every entry.
+ * The DMA path is not selected at build time: dma_handle is NULL at boot, so
+ * the IRQ/FIFO path runs first, and ASYNC_DMA arms DMA at runtime through
+ * SPI_DMA_PLATFORM_INIT() (one-way per boot). The IRQ entries must therefore
+ * stay listed before the DMA entries.
  */
 static const struct test_case spi_subtests[] = {
 	{ "BASIC",      spi_basic,      false        },
@@ -830,8 +833,8 @@ static const struct test_case spi_subtests[] = {
  * (IRQ-driven completion, manual ISR pumping, and DMA), and transfer abort.
  * Every case verifies behavior through the external loopback (rx == tx); none
  * inspect internal state or argument validation. Async and abort entries are
- * gated on the build's delivery mode (see the note on the table above), so a
- * build configured for one mode skips the other's cases.
+ * gated on the availability of their delivery mode (see the note on the table
+ * above), so a platform lacking a mode skips that mode's cases.
  *
  * API coverage:
  *   capi_spi_init()            init
