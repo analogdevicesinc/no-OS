@@ -29,6 +29,7 @@ set(EXCLUDE_FILES
     ${SOURCES_DIR}/drivers/rf-transceiver/madura \\
     ${SOURCES_DIR}/drivers/rf-transceiver/koror \\
     ${SOURCES_DIR}/drivers/rf-transceiver/palma \\
+    ${SOURCES_DIR}/drivers/rf-transceiver/niue \\
     ${SOURCES_DIR}/drivers/adc/ad9081/api \\
     ${SOURCES_DIR}/drivers/adc/ad9083/ad9083_api \\
     ${SOURCES_DIR}/drivers/rf-transceiver/ad9088/public \\

@@ -18,6 +18,9 @@ drivers/rf-transceiver/koror/platforms/
 drivers/rf-transceiver/palma/common/
 drivers/rf-transceiver/palma/devices/
 drivers/rf-transceiver/palma/platforms/
+drivers/rf-transceiver/niue/common/
+drivers/rf-transceiver/niue/devices/
+drivers/rf-transceiver/niue/platforms/
 drivers/rf-transceiver/ad9088/public/
 drivers/rf-transceiver/ad9088/private/
 drivers/rf-transceiver/ad9088/adi_inc/
