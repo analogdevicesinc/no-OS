@@ -3,8 +3,9 @@ Usage-Guide:
   PROPRIETARY. Do NOT use for new files. The Analog Devices "Software
   License Agreement" 20240801-ADRV910X-CTSLA governing the ADRV910x
   (niue) vendor API code under drivers/rf-transceiver/niue (common/,
-  devices/ and platforms/) and the PS1 ARM and stream firmware images
-  under drivers/rf-transceiver/niue/firmware. Canonical copy:
+  devices/ and platforms/), the PS1 ARM and stream firmware images under
+  drivers/rf-transceiver/niue/firmware and the generated profiles under
+  projects/adrv910x. Canonical copy:
   license/2024-08-01-ADRV910X-Click Thru SLA-1.pdf in the ADRV910x SDK
   package (adrv910x-sdk), kept as
   drivers/rf-transceiver/niue/license/2024-08-01-adrv910x-click-thru-SLA.pdf.
