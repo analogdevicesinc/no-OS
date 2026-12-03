@@ -58,6 +58,23 @@ no_os_sources_dir_recurse_ifdef(CONFIG_RF_TRANSCEIVER_ADRV9002
 no_os_include_dir_recurse_ifdef(CONFIG_RF_TRANSCEIVER_ADRV9002
     ${CMAKE_CURRENT_SOURCE_DIR}/navassa)
 
+# niue (adrv910x) — top-level wrapper + vendor API tree (common/,
+# devices/adrv910x/ and platforms/). The vendor files are kept unmodified,
+# so the sources that do not belong in a no-OS build are filtered out here:
+# - *_ps2.c, *_PS2.c: the PS2 (on-chip Cortex-M4) side of the API and its
+#   platform layer (platforms/PS2/, platforms/adi_platform_PS2.c), built into
+#   PS2 firmware
+# - platforms/adi_platform.c: the HAL function pointers it defines are
+#   provided by the project's no_os_platform.c
+if(CONFIG_RF_TRANSCEIVER_ADRV910X)
+    file(GLOB_RECURSE _niue_sources ${CMAKE_CURRENT_SOURCE_DIR}/niue/*.c)
+    list(FILTER _niue_sources EXCLUDE REGEX
+        "_[pP][sS]2\\.c$|/platforms/adi_platform\\.c$")
+    target_sources(no-os PRIVATE ${_niue_sources})
+endif()
+no_os_include_dir_recurse_ifdef(CONFIG_RF_TRANSCEIVER_ADRV910X
+    ${CMAKE_CURRENT_SOURCE_DIR}/niue)
+
 # talise (adrv9009) — top-level wrapper + full vendor API tree
 # FLAG (shared driver change): Switched from two explicit sources to recurse
 # helpers to compile the full vendor API tree under talise/ (top-level

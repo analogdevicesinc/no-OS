@@ -104,9 +104,11 @@ REUSE-style repository-local identifiers:
   Agreement" ``20240801-ADRV910X-CTSLA`` shipped with the ADRV910x SDK
   (niue), governing the vendor API files under
   ``drivers/rf-transceiver/niue`` (``common/``, ``devices/`` and
-  ``platforms/``); the same non-permissive ADI "API license" family.
-  The vendor API files carry it as an SPDX tag on their first line and
-  are otherwise unmodified. The SDK copy of the agreement is kept as
+  ``platforms/``) and the PS1 ARM and stream firmware images under
+  ``drivers/rf-transceiver/niue/firmware``; the same non-permissive ADI
+  "API license" family. The vendor API files carry it as an SPDX tag on
+  their first line and are otherwise unmodified; the binary images
+  cannot carry one. The SDK copy of the agreement is kept as
   ``drivers/rf-transceiver/niue/license/2024-08-01-adrv910x-click-thru-SLA.pdf``.
 - ``LicenseRef-ADI-AD9084-SLA`` — the ADI "Software License
   Agreement" ``2026-05-25-AD9084-SDK-2.1.0-GA-SLA`` carried by the
