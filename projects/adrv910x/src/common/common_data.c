@@ -281,12 +281,21 @@ int adrv910x_common_init(struct adrv910x_rf_phy *phy)
 	adrv910x_init_par.rx_gain_table = gainTableRows_RX_1_CORRECTION_TABLE;
 	adrv910x_init_par.tx_atten_table = attenTableRows;
 	/*
-	 * Use case settings: the profile enables RX1 and TX1. They share LO1,
-	 * so both get the carrier of the profile.
+	 * Use case settings: the profile header has a single carrier, named
+	 * carrier_RX_1 by the tool that generates it, and RX and TX share the
+	 * LO, so all ports get it. The driver only uses the ones the profile
+	 * enables: RX1 and TX in the LVDS profile, RX2 and the narrowband TX
+	 * in the CMOS one.
 	 */
 	adrv910x_init_par.rx_carrier_hz[ADRV910X_RX1] =
 		carrier_RX_1.carrierFrequency_Hz;
+	adrv910x_init_par.rx_carrier_hz[ADRV910X_RX2] =
+		carrier_RX_1.carrierFrequency_Hz;
 	adrv910x_init_par.tx_carrier_hz = carrier_RX_1.carrierFrequency_Hz;
+	/*
+	 * AGC of the CMOS use case, where RX2 is the RX port. RX1, used by the
+	 * LVDS profile, gets the default AGC settings of the driver.
+	 */
 	adrv910x_init_par.rx_agc[ADRV910X_RX2] = &agc_uc5;
 	adrv910x_init_par.device_profile = &profile_PS1;
 	/* Images linked in by adrv910x_add_firmware() */

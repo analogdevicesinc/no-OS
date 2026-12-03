@@ -45,9 +45,12 @@ The Customer Evaluation (CE) board is an FMC daughter card. In this project
 it is controlled from the ZCU102 by the no-OS ``adrv910x`` driver
 (``drivers/rf-transceiver/niue``), which initializes the device through the
 ADRV910x vendor API, and the I/Q data goes through the ``axi_adrv9001`` HDL
-cores with DMA. The supported HDL design is the LVDS one, with a matching
-device profile: Rx1 and Tx, LVDS 2-lane DDR, 61.44 MSPS, TDD. The TX SSI
-clock is driven by Rx1, so the Tx and Rx sample rates are equal.
+cores with DMA. Two HDL designs are supported, each with a matching device
+profile:
+
+- LVDS design: Rx1 and Tx, LVDS 2-lane DDR, 61.44 MSPS, TDD. The TX SSI
+  clock is driven by Rx1, so the Tx and Rx sample rates are equal.
+- CMOS design: Rx2 and the narrowband Tx, CMOS 4-lane SDR, 2.4 MSPS, TDD.
 
 In the HDL, the Rx1 interface is always LVDS and the Rx2 interface always
 CMOS, the Tx interface type is selected when the design is built. The driver
@@ -106,7 +109,9 @@ initialization data is defined in
 and platform-specific macros and extra init parameters are in
 `src/platform <https://github.com/analogdevicesinc/no-OS/tree/main/projects/adrv910x/src/platform>`__.
 
-The device profile is ``src/common/firmware/Nevis_profile.h``. The PS1 ARM firmware and stream images are
+The device profiles are in ``src/common/firmware/lvds`` and
+``src/common/firmware/cmos``; the board configuration (``--board``) selects
+the one matching the HDL design. The PS1 ARM firmware and stream images are
 the ones of the driver (``drivers/rf-transceiver/niue/firmware``). All the
 examples tune to a 450 MHz carrier, set in the profiles.
 
@@ -138,12 +143,19 @@ DMA Example
 
 The DMA example transmits a 100 kHz DDS tone (I and Q in quadrature) on Tx
 and captures 16384 I/Q samples from every enabled Rx port over DMA. With Tx
-connected to Rx1, the Rx port the profile uses, the captured data shows
-the transmitted tone.
+connected to the Rx port the profile uses (Rx1 in the LVDS design, Rx2 in
+the CMOS design), the captured data shows the transmitted tone.
+
+Before the capture, an SSI ramp test checks the data interface of each
+enabled Rx port: the ADRV9104 sends a 16-bit ramp on the SSI and the AXI ADC
+core checks it on every sample. The test is enabled by default
+(``CONFIG_ADRV910X_SSI_RAMP_TEST``); a failure is reported, but the capture
+still runs.
 
 .. code-block:: bash
 
     DMA_EXAMPLE axi-adrv910x-tx-lpc: transmitting the DDS tone
+    SSI_RAMP_TEST axi-adrv910x-rx1-lpc (LVDS, 2 lane(s), DDR): PASS
     DMA_EXAMPLE axi-adrv910x-rx1-lpc: address=<addr> samples=32768 channels=2 bits=16
 
 The Xilinx ``xsdb`` tool can retrieve the data from memory and save it to CSV
@@ -197,8 +209,10 @@ Connections
 - Connect the evaluation board to the **FMC HPC0** connector of the ZCU102
   through its FMC connector (J5), before powering the system.
 - Provide the 38.4 MHz device clock at J701 (+6 dBm).
-- For the loopback tests of the DMA and IIO examples, connect Tx to Rx1,
-  the Rx port the profile uses, through an attenuator.
+- For the loopback tests of the DMA and IIO examples, connect Tx to the Rx
+  port the profile uses: Rx1 for the LVDS design, Rx2 for the CMOS design.
+  Splitting Tx to both Rx1 and Rx2 (with attenuators) serves both designs
+  without recabling.
 - Set the ZCU102 SW6 switch to JTAG boot mode: the examples are loaded over
   JTAG.
 - Connect the ZCU102 USB-UART (J83) to the host PC. The console appears on
@@ -212,11 +226,13 @@ Build Command
 
 The Xilinx platform uses the CMake/Ninja build system via the
 ``no_os_build.py`` helper script. Available variants: ``basic_example``,
-``dma_example``, ``iio_example``. Available boards: ``zcu102_lvds``, for the
-LVDS design.
+``dma_example``, ``iio_example``. Available boards, one per HDL design:
+
+- ``zcu102_lvds``: LVDS design, profile ``src/common/firmware/lvds``
+- ``zcu102``: CMOS design, profile ``src/common/firmware/cmos``
 
 A Xilinx hardware description file (``.xsa``) of the matching adrv9104
-ZCU102 HDL design (LVDS Tx variant) is required, given as an
+ZCU102 HDL design (LVDS or CMOS Tx variant) is required, given as an
 absolute path. The board must match the design: the driver stops if a port
 of the profile and its HDL core use different SSI types. The build was
 tested with Vitis 2025.1.
@@ -244,6 +260,7 @@ For toolchain setup and prerequisites, see the
       --hardware /abs/path/to/lvds/system_top.xsa \
       --probe openocd --flash
 
-Replace ``iio_example`` with ``basic_example`` or ``dma_example`` to build
+Replace ``iio_example`` with ``basic_example`` or ``dma_example``, and
+``zcu102_lvds`` and the ``.xsa`` with ``zcu102`` and the CMOS design, to build
 the other variants. The output goes to
 ``build/adrv910x-<variant>-<board>/build/adrv910x.elf``.

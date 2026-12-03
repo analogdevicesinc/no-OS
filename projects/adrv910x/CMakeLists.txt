@@ -19,6 +19,9 @@ if(CONFIG_ADRV910X_DMA_EXAMPLE)
     target_sources(adrv910x PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/dma_example/dma_example.c
     )
+    if(CONFIG_ADRV910X_SSI_RAMP_TEST)
+        target_compile_definitions(adrv910x PRIVATE ADRV910X_SSI_RAMP_TEST)
+    endif()
     target_include_directories(adrv910x PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/dma_example
     )
@@ -32,6 +35,17 @@ if(CONFIG_ADRV910X_IIO_EXAMPLE)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/iio_example
     )
 endif()
+
+# Device profile matching the SSI type of the HDL design, selected by the
+# board configuration (zcu102: CMOS, zcu102_lvds: LVDS).
+if(CONFIG_ADRV910X_CMOS_PROFILE)
+    set(ADRV910X_PROFILE_DIR cmos)
+else()
+    set(ADRV910X_PROFILE_DIR lvds)
+endif()
+target_include_directories(adrv910x PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/common/firmware/${ADRV910X_PROFILE_DIR}
+)
 
 target_include_directories(adrv910x PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common
