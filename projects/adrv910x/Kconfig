@@ -26,4 +26,35 @@ config ADRV910X_IIO_EXAMPLE
 
 endchoice
 
+config ADRV910X_SSI_RAMP_TEST
+	bool "Check the RX SSI with a ramp test pattern"
+	depends on ADRV910X_DMA_EXAMPLE
+	default y
+	help
+	  Before the capture, make the device send a 16-bit ramp on the SSI of
+	  each enabled RX port and check it with the AXI ADC core PN monitor.
+	  Prints PASS or FAIL, then restores normal data.
+
+choice ADRV910X_PROFILE
+	prompt "Device profile"
+	default ADRV910X_CMOS_PROFILE
+	help
+	  The SSI type of the profile must match the HDL design. The board
+	  configurations select it: zcu102_lvds for the LVDS design, zcu102
+	  for the CMOS design.
+
+config ADRV910X_LVDS_PROFILE
+	bool "LVDS profile"
+	help
+	  RX1 and TX, LVDS 2-lane DDR SSI, 61.44 MSPS, TDD. For the LVDS HDL
+	  design, where the TX SSI clock is driven by RX1.
+
+config ADRV910X_CMOS_PROFILE
+	bool "CMOS profile"
+	help
+	  RX2 and the narrowband TX, CMOS 4-lane SDR SSI, 2.4 MSPS, TDD. For
+	  the CMOS HDL design.
+
+endchoice
+
 endmenu
