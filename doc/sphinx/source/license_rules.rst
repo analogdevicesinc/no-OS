@@ -63,6 +63,7 @@ collected under ``LICENSES/``, one file per license, grouped by role:
   driver subtree and the matching example project (detailed below):
   ``LicenseRef-ADI-API-License``,
   ``LicenseRef-ADI-ADRV9025-SLA``, ``LicenseRef-ADI-ADRV9001-SLA``,
+  ``LicenseRef-ADI-ADRV910X-SLA``,
   ``LicenseRef-ADI-AD9084-SLA`` and
   ``LicenseRef-ADI-AD937X-Firmware-CTSLA``.
 
@@ -99,6 +100,14 @@ REUSE-style repository-local identifiers:
   SDK (navassa) vendor API files under
   ``drivers/rf-transceiver/navassa`` and the generated profiles of the
   adrv9001 project; the same non-permissive ADI "API license" family.
+- ``LicenseRef-ADI-ADRV910X-SLA`` — the ADI "Software License
+  Agreement" ``20240801-ADRV910X-CTSLA`` shipped with the ADRV910x SDK
+  (niue), governing the vendor API files under
+  ``drivers/rf-transceiver/niue`` (``common/``, ``devices/`` and
+  ``platforms/``); the same non-permissive ADI "API license" family.
+  The vendor API files carry it as an SPDX tag on their first line and
+  are otherwise unmodified. The SDK copy of the agreement is kept as
+  ``drivers/rf-transceiver/niue/license/2024-08-01-adrv910x-click-thru-SLA.pdf``.
 - ``LicenseRef-ADI-AD9084-SLA`` — the ADI "Software License
   Agreement" ``2026-05-25-AD9084-SDK-2.1.0-GA-SLA`` carried by the
   AD9084/AD9088 SDK (Apollo) vendor API files and firmware images under
