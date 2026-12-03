@@ -183,7 +183,7 @@ static int ad413x_iio_read_raw(void *device, char *buf, uint32_t len,
 {
 	struct ad413x_iio_dev *iiodev = (struct ad413x_iio_dev *)device;
 	int32_t ret;
-	uint32_t value, reg_data;
+	uint32_t value;
 
 	ret = ad413x_select_channel(iiodev, channel);
 	if (ret)
@@ -192,13 +192,6 @@ static int ad413x_iio_read_raw(void *device, char *buf, uint32_t len,
 	ret = ad413x_single_conv(iiodev->ad413x_dev, &value, 1);
 	if (ret)
 		return ret;
-
-	/* Check if data_en is enabled */
-	ret = ad413x_reg_read(iiodev->ad413x_dev, AD413X_REG_ADC_CTRL, &reg_data);
-	if (ret)
-		return ret;
-	if (reg_data | AD413X_ADC_DATA_STATUS)
-		value >>= 8;
 
 	return iio_format_value(buf, len, IIO_VAL_INT, 1, (int32_t *)&value);
 }
