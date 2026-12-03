@@ -246,6 +246,7 @@ int adrv910x_ssi_delays_get(struct adrv910x_rf_phy *phy,
 
 /* AXI cores interface, adrv910x_conv.c */
 int adrv910x_axi_ssi_configure(struct adrv910x_rf_phy *phy);
+int adrv910x_intf_tuning(struct adrv910x_rf_phy *phy);
 int adrv910x_axi_interface_set(const struct adrv910x_rf_phy *phy,
 			       const uint8_t n_lanes, const bool cmos_ddr,
 			       const uint32_t port);
