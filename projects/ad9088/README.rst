@@ -111,8 +111,8 @@ The per-board selections live in
 No-OS Supported Examples
 ------------------------
 
-Two example variants are provided, selected by ``CONFIG_AD9088_EXAMPLE``
-(``basic_example`` / ``dma_example``).
+Three example variants are provided, selected by ``CONFIG_AD9088_EXAMPLE``
+(``basic_example`` / ``dma_example`` / ``gpio_example``).
 
 Basic Example
 ~~~~~~~~~~~~~
@@ -136,6 +136,66 @@ for background.
 The DMA example builds for both carriers; the per-board profile and firmware
 set are selected in ``boards/dma_example/<board>.conf`` (the same 204B profile
 and engineering firmware set as the basic example on Agilex 5).
+
+GPIO Example
+~~~~~~~~~~~~
+
+The GPIO example (variant ``gpio_example``, Agilex 5 only) runs the same
+loopback as the DMA example on a bitstream whose JESD204 datapath has no AXI
+register map: the link layers, the transceiver control, the transport layers
+and the data offloads are controlled through the Nios V GPIOs, and only the two
+DMA controllers remain on the bus. ``gpio_jesd_link`` takes the place of the
+AXI link cores in the JESD204 topology.
+
+It needs the ``nios_a5e`` HDL project built with ``JESD_STATIC_CONFIG``,
+``TPL_EXT_CTRL`` and ``DO_EXT_CTRL`` (set in
+``projects/ad9084_ebz/nios_a5e/system_qsys.tcl``). That bitstream does not run
+the basic and DMA examples, which need the AXI register maps; build those
+against ``nios_a5e`` with the three switches set to 0.
+
+The link layer is configured at synthesis, so the device profile must match
+the HDL build parameters (L, M, F, K, N, NP, S, subclass). The example checks
+this at LINK_SETUP and fails on a mismatch.
+
+.. list-table:: GPIO map (``nios_a5e/system_top.v``)
+   :header-rows: 1
+
+   * - Signal
+     - GPIO
+     - PIO
+   * - RX / TX transceiver reset (active low)
+     - ``gpio_o[48]`` / ``gpio_o[49]``
+     - ``sys_gpio_out``
+   * - RX / TX link enable
+     - ``gpio_o[54]`` / ``gpio_o[55]``
+     - ``sys_gpio_out``
+   * - RX / TX link state (3 = DATA)
+     - ``gpio_i[49:48]`` / ``gpio_i[51:50]``
+     - ``sys_gpio_in``
+   * - RX / TX transceiver ready
+     - ``gpio_i[54]`` / ``gpio_i[55]``
+     - ``sys_gpio_in``
+   * - RX overflow / TX underflow (cleared on re-arm)
+     - ``gpio_i[52]`` / ``gpio_i[63]``
+     - ``sys_gpio_in``
+   * - RX / TX transport layer channel enables
+     - ``gpio_o[19:12]`` / ``gpio_o[27:20]``
+     - ``sys_gpio_bd``
+   * - RX / TX data offload re-arm (active low)
+     - ``gpio_o[28]`` / ``gpio_o[29]``
+     - ``sys_gpio_bd``
+   * - RX / TX data offload bypass
+     - ``gpio_o[30]`` / ``gpio_o[31]``
+     - ``sys_gpio_bd``
+
+Compared with the DMA example:
+
+* A TX channel either plays the DMA data or sends zero; the DDS is not
+  available.
+* The per-lane error counters of the link cores and the offload memory size
+  are not readable; the TX buffer size is ``TX_OFFLOAD_MAX_BYTES``.
+* The GTS PLL refclk buffer request, a write to the PHY reconfiguration
+  window, is off by default (``GPIO_EXAMPLE_GTS_PLL_REQUEST``).
 
 No-OS Supported Platforms
 -------------------------
@@ -217,6 +277,7 @@ environment sourced above; the build type and example come from ``-D`` flags:
 
    # Output ELF: build_agilex5_ebz/build/ad9088
    # DMA example: use -DPROJECT_DEFCONFIG=ad9088/dma_example.conf into build_agilex5_dma
+   # GPIO example: use -DPROJECT_DEFCONFIG=ad9088/gpio_example.conf into build_agilex5_gpio
 
 ``MinSizeRel`` is required so the image fits the Nios V on-chip memory. The
 board config (``boards/basic_example/agilex5.conf``) selects the 204B profile
@@ -287,6 +348,15 @@ from flash). Program the FPGA, download the ELF, then open the console.
    ELF must fit it (hence ``MinSizeRel`` and a single firmware set). The BSP
    uses ``LMA == VMA`` (no boot-copy) because ``niosv-download`` writes each
    segment directly to its run address.
+
+.. note::
+
+   Keep a single JTAG client attached: an open ``juart-terminal`` during the
+   download corrupts the debug transfers. Over a remote JTAG server, if the
+   default download fails with ``Load failed``, use
+   ``niosv-download -g --use_openocd``. The FPGA's position in the JTAG chain
+   changes once it is configured (the ARM CoreSight TAP leaves the chain), so
+   check ``jtagconfig`` before passing a device index to ``quartus_pgm``.
 
 Open in the RiscFree IDE (optional)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

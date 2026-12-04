@@ -613,11 +613,12 @@ static int ad9088_jesd204_link_enable(struct jesd204_dev *jdev,
 }
 
 /**
- * @brief JESD204 LINK_RUNNING callback: confirm the link came up.
+ * @brief JESD204 LINK_RUNNING callback: confirm the framer link came up.
  *
  * Reports the link status and fails the transition if it does not settle within
  * a few polls, so a link that never reaches a good state is caught here rather
- * than surfacing later as corrupt data.
+ * than surfacing later as corrupt data. The deframer links only reach DATA
+ * after MCS, so ad9088_jesd204_post_running() checks them.
  *
  * @param jdev   - The JESD204 device.
  * @param reason - The state transition reason.
@@ -641,16 +642,40 @@ static int ad9088_jesd204_link_running(struct jesd204_dev *jdev,
 		return JESD204_STATE_CHANGE_DONE;
 	}
 
-	if (lnk->is_transmit) {
-		ad9088_print_link_phase(phy, lnk);
-		ret = ad9088_jesd_rx_link_status_print(phy, lnk, 3);
-		if (ret < 0)
-			return JESD204_STATE_CHANGE_ERROR;
-	} else {
-		ret = ad9088_jesd_tx_link_status_print(phy, lnk, 3);
-		if (ret < 0)
-			return JESD204_STATE_CHANGE_ERROR;
-	}
+	if (lnk->is_transmit)
+		return JESD204_STATE_CHANGE_DONE;
+
+	ret = ad9088_jesd_tx_link_status_print(phy, lnk, 3);
+	if (ret < 0)
+		return JESD204_STATE_CHANGE_ERROR;
+
+	return JESD204_STATE_CHANGE_DONE;
+}
+
+/**
+ * @brief JESD204 OPT_POST_RUNNING_STAGE callback: confirm the deframer link
+ *        came up.
+ *
+ * @param jdev   - The JESD204 device.
+ * @param reason - The state transition reason.
+ * @param lnk    - The JESD204 link.
+ * @return       - JESD204_STATE_CHANGE_DONE or negative error code.
+ */
+static int ad9088_jesd204_post_running(struct jesd204_dev *jdev,
+				       enum jesd204_state_op_reason reason,
+				       struct jesd204_link *lnk)
+{
+	struct ad9088_jesd204_priv *priv = jesd204_dev_priv(jdev);
+	struct ad9088_phy *phy = priv->phy;
+	int ret;
+
+	if (reason != JESD204_STATE_OP_REASON_INIT || !lnk->is_transmit)
+		return JESD204_STATE_CHANGE_DONE;
+
+	ad9088_print_link_phase(phy, lnk);
+	ret = ad9088_jesd_rx_link_status_print(phy, lnk, 3);
+	if (ret < 0)
+		return JESD204_STATE_CHANGE_ERROR;
 
 	return JESD204_STATE_CHANGE_DONE;
 }
@@ -1240,6 +1265,7 @@ const struct jesd204_dev_data jesd204_ad9088_init = {
 			.mode = JESD204_STATE_OP_MODE_PER_DEVICE,
 		},
 		[JESD204_OP_OPT_POST_RUNNING_STAGE] = {
+			.per_link = ad9088_jesd204_post_running,
 			.per_device = ad9088_jesd204_post_setup_stage4,
 			.mode = JESD204_STATE_OP_MODE_PER_DEVICE,
 		},
