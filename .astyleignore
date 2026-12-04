@@ -22,6 +22,7 @@ drivers/rf-transceiver/palma/platforms/
 drivers/rf-transceiver/niue/common/
 drivers/rf-transceiver/niue/devices/
 drivers/rf-transceiver/niue/platforms/
+projects/adrv910x/src/common/firmware/
 drivers/rf-transceiver/ad9088/public/
 drivers/rf-transceiver/ad9088/private/
 drivers/rf-transceiver/ad9088/adi_inc/
