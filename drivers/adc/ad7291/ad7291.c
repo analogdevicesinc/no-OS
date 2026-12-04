@@ -3,7 +3,7 @@
  *   @brief  Implementation of AD7291 Driver.
  *   @author Melissa Makonga (melissa.makonga@analog.com)
 ********************************************************************************
-* Copyright 2015(c) Analog Devices, Inc.
+* Copyright 2026(c) Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/
