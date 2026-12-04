@@ -74,6 +74,18 @@ struct altera_uart_init_param altera_uart_ip = {
 };
 #endif
 
+struct altera_gpio_init_param altera_gpio_in_param = {
+	.type = NIOS_II_GPIO,
+	.device_id = 0,
+	.base_address = GPIO_IN_BASEADDR,
+};
+
+struct altera_gpio_init_param altera_gpio_bd_param = {
+	.type = NIOS_II_GPIO,
+	.device_id = 0,
+	.base_address = GPIO_BD_BASEADDR,
+};
+
 /*
  * stdout routing for the AD9084-EBZ.
  *

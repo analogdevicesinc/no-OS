@@ -26,6 +26,14 @@ config AD9088_IIO_EXAMPLE
 	  iio_axi_dac, so a host can capture and play back data over UART
 	  with libiio or IIO Oscilloscope.
 
+config AD9088_GPIO_EXAMPLE
+	bool "GPIO example"
+	help
+	  The DMA example for the Agilex 5 (Nios V) bitstream built with
+	  JESD_STATIC_CONFIG, TPL_EXT_CTRL and DO_EXT_CTRL: the JESD204 link,
+	  transceiver control, transport layers and data offloads are
+	  controlled through GPIOs instead of their AXI register maps.
+
 endchoice
 
 config AD9088_PROFILE

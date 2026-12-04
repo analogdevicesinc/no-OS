@@ -48,6 +48,17 @@ if(CONFIG_AD9088_IIO_EXAMPLE)
     target_compile_definitions(ad9088 PRIVATE IIO_EXAMPLE)
 endif()
 
+if(CONFIG_AD9088_GPIO_EXAMPLE)
+    target_sources(ad9088 PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/gpio/gpio_example.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/gpio/gpio_jesd_link.c
+    )
+    target_include_directories(ad9088 PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/gpio
+    )
+    target_compile_definitions(ad9088 PRIVATE GPIO_EXAMPLE)
+endif()
+
 # src/platform (not just src/platform/${PLATFORM}) is required:
 # platform_includes.h reaches the parameters header as "xilinx/parameters.h".
 target_include_directories(ad9088 PUBLIC

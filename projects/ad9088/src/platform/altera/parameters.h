@@ -202,6 +202,44 @@ extern struct altera_gpio_init_param	altera_gpio_param;
  * (RX_KS_PER_CHANNEL 16 -> 16 Ki samples per converter in ad9084_ebz_qsys.tcl),
  * so the buffer is neither short of nor larger than one offload fill.
  */
+/*
+ * GPIO example control (nios_a5e system_top.v). altera_gpio addresses bit
+ * (number - 32) of its own PIO: gpio_o/gpio_i index on sys_gpio_out and
+ * sys_gpio_in, 32 + bit on sys_gpio_bd.
+ */
+extern struct altera_gpio_init_param	altera_gpio_in_param;
+extern struct altera_gpio_init_param	altera_gpio_bd_param;
+
+#define GPIO_IN_BASEADDR	0x00000000 /* sys_gpio_in, input only */
+#define GPIO_BD_BASEADDR	0x000000D0 /* sys_gpio_bd, InOut */
+#define GPIO_IN_EXTRA		&altera_gpio_in_param
+#define GPIO_BD_EXTRA		&altera_gpio_bd_param
+
+/* sys_gpio_out */
+#define GPIO_RX_XCVR_RESETN	48
+#define GPIO_TX_XCVR_RESETN	49
+#define GPIO_RX_LINK_EN		54
+#define GPIO_TX_LINK_EN		55
+
+/* sys_gpio_in */
+#define GPIO_RX_LINK_STATE_0	48
+#define GPIO_RX_LINK_STATE_1	49
+#define GPIO_TX_LINK_STATE_0	50
+#define GPIO_TX_LINK_STATE_1	51
+#define GPIO_RX_DO_OVERFLOW	52 /* latched, cleared on re-arm */
+#define GPIO_RX_XCVR_READY	54
+#define GPIO_TX_XCVR_READY	55
+#define GPIO_TX_DO_UNDERFLOW	63 /* latched, cleared on re-arm */
+
+/* sys_gpio_bd; reads return gpio_i, which loops gpio_o[31:12] back. */
+#define GPIO_BD_RX_TPL_ENABLE_SHIFT	12 /* gpio_o[19:12], RX channel 0..7 */
+#define GPIO_BD_TX_TPL_ENABLE_SHIFT	20 /* gpio_o[27:20], TX: 1 DMA, 0 zero */
+#define GPIO_BD_TPL_ENABLE_WIDTH	8
+#define GPIO_RX_DO_RESETN	(GPIO_OFFSET + 28)
+#define GPIO_TX_DO_RESETN	(GPIO_OFFSET + 29)
+#define GPIO_RX_DO_BYPASS	(GPIO_OFFSET + 30)
+#define GPIO_TX_DO_BYPASS	(GPIO_OFFSET + 31)
+
 #define ADC_BUFFER_SAMPLES		16384
 
 /*
