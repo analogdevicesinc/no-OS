@@ -32,6 +32,12 @@ endif()
 # Gated only on CONFIG_CAPI_TIMER.
 no_os_sources_ifdef(CONFIG_CAPI_TIMER ${CMAKE_CURRENT_SOURCE_DIR}/fpga_capi_timer_pwmgen.c)
 
+# ADC / DAC — ADI AXI ADC and DAC common cores (up_adc_common / up_dac_common).
+# Self-contained: register maps in fpga_capi_{adc,dac}_core_priv.h, accessed through
+# CAPI_PLATFORM_IO_*; samples move over a peer fpga_capi_dmac channel.
+no_os_sources_ifdef(CONFIG_CAPI_ADC ${CMAKE_CURRENT_SOURCE_DIR}/fpga_capi_adc_core.c)
+no_os_sources_ifdef(CONFIG_CAPI_DAC ${CMAKE_CURRENT_SOURCE_DIR}/fpga_capi_dac_core.c)
+
 # Register access uses the capi_platform.h CAPI_PLATFORM_IO_* accessors;
 # the active platform binds them in <platform>_capi_platform.h. Without one the
 # capi_platform.h defaults read 0 and drop writes, so refuse to configure.
@@ -47,6 +53,8 @@ set_source_files_properties(
 	${CMAKE_CURRENT_SOURCE_DIR}/fpga_capi_spi_engine.c
 	${CMAKE_CURRENT_SOURCE_DIR}/fpga_capi_clkgen.c
 	${CMAKE_CURRENT_SOURCE_DIR}/fpga_capi_timer_pwmgen.c
+	${CMAKE_CURRENT_SOURCE_DIR}/fpga_capi_adc_core.c
+	${CMAKE_CURRENT_SOURCE_DIR}/fpga_capi_dac_core.c
 	TARGET_DIRECTORY no-os
 	PROPERTIES COMPILE_OPTIONS "-include;capi_platform.h;-include;${FPGA_CAPI_IO_HEADER}")
 
