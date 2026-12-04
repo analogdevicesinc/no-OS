@@ -2,11 +2,9 @@
  *   @file   ad9361_util.c
  *   @brief  AD9361 Implementation of Util Driver.
  *   @author DBogdan (dragos.bogdan@analog.com)
-********************************************************************************
- * Copyright 2013(c) Analog Devices, Inc.
- *
- * SPDX-License-Identifier: BSD-3-Clause
-*******************************************************************************/
+********************************************************************************/
+
+// TEST - removed license on ignored file
 
 #include "ad9361_util.h"
 #include "string.h"
