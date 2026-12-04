@@ -3,7 +3,7 @@
  *   @brief  Basic example implementation for ADMT4000.
  *   @author Kister Genesis Jimenez (kister.jimenez@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

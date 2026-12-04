@@ -4,7 +4,7 @@
  *           project.
  *   @author Ciprian Regus (ciprian.regus@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * All rights reserved.
  *

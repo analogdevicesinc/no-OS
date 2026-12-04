@@ -4,7 +4,7 @@
  *   @author Andrei Drimbarean (andrei.drimbarean@analog.com)
  *   @author Radu Sabau (radu.sabau@analog.com)
 ********************************************************************************
- * Copyright 2020, 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2020, 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

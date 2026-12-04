@@ -2,7 +2,7 @@
  *   @file   ad9361.h
  *   @brief  Header file of AD9361 Driver.
 ********************************************************************************
- * Copyright 2014(c) Analog Devices, Inc.
+ * Copyright (c) 2014 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

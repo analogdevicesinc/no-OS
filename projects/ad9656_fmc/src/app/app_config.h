@@ -3,7 +3,7 @@
  *   @brief  Config file for AD9656 project.
  *   @author DHotolea (dan.hotoleanu@analog.com)
 ********************************************************************************
- * Copyright 2020(c) Analog Devices, Inc.
+ * Copyright (c) 2020 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

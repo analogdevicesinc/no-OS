@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by eval-ad7616 examples.
  *   @author Esteban Blanc (eblanc@baylibre.com)
 ********************************************************************************
- * Copyright 2024(c) Analog Devices, Inc.
+ * Copyright (c) 2024 Analog Devices, Inc.
  * Copyright 2024(c) BayLibre, SAS.
  *
  * SPDX-License-Identifier: BSD-3-Clause

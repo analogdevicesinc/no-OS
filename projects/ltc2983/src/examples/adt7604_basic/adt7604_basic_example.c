@@ -2,7 +2,7 @@
  *   @file   adt7604_basic_example.c
  *   @brief  Basic example for the EVAL-ADT7604-AZ evaluation board
  ********************************************************************************
- * Copyright 2024(c) Analog Devices, Inc.
+ * Copyright (c) 2024 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *******************************************************************************/

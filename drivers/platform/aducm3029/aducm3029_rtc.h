@@ -3,7 +3,7 @@
  *   @brief  Header file of RTC driver for ADuCM302x
  *   @author Andrei Drimbarean (andrei.drimbarean@analog.com)
 ********************************************************************************
- * Copyright 2020(c) Analog Devices, Inc.
+ * Copyright (c) 2020 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

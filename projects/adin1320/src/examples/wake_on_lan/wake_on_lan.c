@@ -3,7 +3,7 @@
 *   @brief  Implementation of wake-on-LAN configuration for ADIN1320 devices example
 *   @author Johnson Ralph Perez (Johnsonralph.Perez@analog.com)
 ********************************************************************************
-* Copyright 2026(c) Analog Devices, Inc.
+* Copyright (c) 2026 Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  BASIC example header for eval-adis1654x project
  *   @author RBolboac (ramona.gradinariu@analog.com)
 ********************************************************************************
- * Copyright 2024(c) Analog Devices, Inc.
+ * Copyright (c) 2024 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

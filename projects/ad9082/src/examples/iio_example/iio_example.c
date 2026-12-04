@@ -17,7 +17,7 @@
  *           lines so those cache ops never touch neighbouring data.
  *   @author Analog Devices, Inc.
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

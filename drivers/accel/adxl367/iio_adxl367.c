@@ -3,7 +3,7 @@
  *   @brief  IIO part of the ADXL367 driver.
  *   @author Andrei Porumb (andrei.porumb@analog.com)
 ********************************************************************************
- * Copyright 2022(c) Analog Devices, Inc.
+ * Copyright (c) 2022 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

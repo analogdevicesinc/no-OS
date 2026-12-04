@@ -3,7 +3,7 @@
  *   @brief  Header file for ad5758 Driver.
  *   @author SPopa (stefan.popa@analog.com)
 ********************************************************************************
- * Copyright 2018(c) Analog Devices, Inc.
+ * Copyright (c) 2018 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

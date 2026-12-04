@@ -3,7 +3,7 @@
  *   @brief  Definition of STM32 platform data used by the ADIN1140 project.
  *   @author Jorge Marques (jorge.marques@analog.com)
 ********************************************************************************
- * Copyright 2025-2026(c) Analog Devices, Inc.
+ * Copyright (c) 2025-2026 Analog Devices, Inc.
  *
  * All rights reserved.
  *

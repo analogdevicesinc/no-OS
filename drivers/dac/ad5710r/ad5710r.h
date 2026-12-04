@@ -4,7 +4,7 @@
 *   @author Sai Kiran Gudla (saikiran.gudla@analog.com)
 *
 *******************************************************************************
-* Copyright 2025(c) Analog Devices, Inc.
+* Copyright (c) 2025 Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 ******************************************************************************/

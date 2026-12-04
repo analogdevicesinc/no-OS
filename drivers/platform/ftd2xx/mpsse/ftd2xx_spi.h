@@ -3,7 +3,7 @@
  *   @brief  Implementation of SPI driver for ftd2xx platform.
  *   @author Dragos Bogdan (dragos.bogdan@analog.com)
 ********************************************************************************
- * Copyright 2025(c) Analog Devices, Inc.
+ * Copyright (c) 2025 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

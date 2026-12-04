@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by MAX20362 examples.
  *   @author Wilbert Jethro R. Limjoco (Wilbertjethro.Limjoco@analog.com)
 ********************************************************************************
-* Copyright 2026(c) Analog Devices, Inc.
+* Copyright (c) 2026 Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

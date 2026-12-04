@@ -3,7 +3,7 @@
  *   @brief  Implementation of iio_ad7091r8_trig.c
  *   @author Marcelo Schmitt (marcelo.schmitt@analog.com)
 ********************************************************************************
- * Copyright 2024(c) Analog Devices, Inc.
+ * Copyright (c) 2024 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  Header file of SPI ltc4332 Interface
  *   @author Paul Benoit (paul.benoit@analog.com)
 ********************************************************************************
- * Copyright 2022(c) Analog Devices, Inc.
+ * Copyright (c) 2022 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

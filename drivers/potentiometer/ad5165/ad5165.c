@@ -2,7 +2,7 @@
  *   @file   ad5165.c
  *   @brief  Source file for the ad5165 digital potentiometer drivers
 ********************************************************************************
-Copyright 2025(c) Analog Devices, Inc.
+Copyright (c) 2025 Analog Devices, Inc.
 
 SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  Basic example code for LTC3208 project
  *   @author Edelweise Escala (edelweise.escala@analog.com)
  ********************************************************************************
- * Copyright 2023(c) Analog Devices, Inc.
+ * Copyright (c) 2023 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *******************************************************************************/

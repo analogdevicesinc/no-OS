@@ -3,7 +3,7 @@
  *   @brief  RISC-V RV32 (CPU1) side of the dual-core IMU example.
  *   @author Victor Pascu (victor.pascu@analog.com)
 ********************************************************************************
- * Copyright 2026(c) Analog Devices, Inc.
+ * Copyright (c) 2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

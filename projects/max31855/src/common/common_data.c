@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by max31855 examples.
  *   @author Ciprian Regus (ciprian.regus@analog.com)
  ********************************************************************************
- * Copyright 2023(c) Analog Devices, Inc.
+ * Copyright (c) 2023 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *******************************************************************************/
