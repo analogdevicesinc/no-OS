@@ -9,7 +9,9 @@ Supported Devices
 * `AD4170-4 <https://www.analog.com/AD4170-4>`_
 * `AD4171-8 <https://www.analog.com/AD4171-8>`_
 * `AD4190-4 <https://www.analog.com/AD4190-4>`_
+* `AD4190-8 <https://www.analog.com/AD4190-8>`_
 * `AD4195-4 <https://www.analog.com/AD4195-4>`_
+* `AD4195-8 <https://www.analog.com/AD4195-8>`_
 
 Overview
 --------
@@ -46,6 +48,10 @@ The driver covers the following family members:
   3.8 SPS to 62.5 kSPS, sinc5+avg, sinc5, sinc3 and post filters only, no DAC
   and no AC excitation. The two parts differ in accuracy grade only. 32-lead
   4 mm x 6 mm LFCSP.
+* **AD4190-8** and **AD4195-8** - 8 differential/16 pseudo-differential inputs,
+  3.8 SPS to 62.5 kSPS, sinc5+avg, sinc5, sinc3 and post filters only, no DAC
+  and no AC excitation. The two parts differ in accuracy grade only. 40-lead
+  6 mm x 6 mm LFCSP.
 
 All of them share the same register map and are driven through a common set of
 APIs; the active part is selected with the ``id`` field of
