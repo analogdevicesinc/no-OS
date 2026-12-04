@@ -7,13 +7,14 @@
 # The no-OS Altera build links against a BSP (system.h, linker.x, HAL
 # headers and libhal2_bsp.a) generated from a Nios V hardware design.
 # Generating it needs the full Quartus install, so it is done once per
-# (design, toolchain) pair and cached on the runner. Later runs verify the
-# cached bundle's checksums and reuse it.
+# (design, Quartus, toolchain) combination and cached on the runner.
+# Later runs verify the cached bundle's checksums and reuse it.
 #
 # Required environment:
 #   ALTERA_QUARTUS_ROOT   Quartus Pro install (contains qinit.sh and niosv/)
 #   ALTERA_TOOLCHAIN_BIN  directory holding riscv32-unknown-elf-gcc/g++
 #   ALTERA_DESIGN_URL     zip of the Nios V reference design
+#   ALTERA_DESIGN_SHA256  expected SHA256 of that zip
 #   ALTERA_DESIGN_NAME    short design name, used in the cache path
 # Optional:
 #   ALTERA_BSP_CACHE      cache root (default: $HOME/noos-bsp/altera)
@@ -30,6 +31,7 @@ set -euo pipefail
 : "${ALTERA_QUARTUS_ROOT:?ALTERA_QUARTUS_ROOT is not set}"
 : "${ALTERA_TOOLCHAIN_BIN:?ALTERA_TOOLCHAIN_BIN is not set}"
 : "${ALTERA_DESIGN_URL:?ALTERA_DESIGN_URL is not set}"
+: "${ALTERA_DESIGN_SHA256:?ALTERA_DESIGN_SHA256 is not set}"
 : "${ALTERA_DESIGN_NAME:?ALTERA_DESIGN_NAME is not set}"
 
 QPF_REL=${ALTERA_DESIGN_QPF:-hw/top.qpf}
@@ -49,9 +51,22 @@ if [ ! -f "$ALTERA_QUARTUS_ROOT/qinit.sh" ]; then
 	exit 1
 fi
 
-# libhal2_bsp.a is compiled by this gcc, so the bundle is keyed on its version.
+# The HAL sources in libhal2_bsp.a come from the Quartus install and the
+# library is compiled by this gcc, so the bundle is keyed on both versions.
+QUARTUS_SH="$ALTERA_QUARTUS_ROOT/bin/quartus_sh"
+if [ ! -x "$QUARTUS_SH" ]; then
+	echo "ERROR: $QUARTUS_SH not found or not executable" >&2
+	exit 1
+fi
+QUARTUS_VERSION=$("$QUARTUS_SH" --version |
+	sed -n 's/.*Version \([0-9.]*\) Build \([0-9]*\).*/\1b\2/p' | head -1)
+if [ -z "$QUARTUS_VERSION" ]; then
+	echo "ERROR: could not read the Quartus version from $QUARTUS_SH" >&2
+	exit 1
+fi
 GCC_VERSION=$("$CC" -dumpversion)
-BUNDLE="$CACHE_ROOT/$ALTERA_DESIGN_NAME-gcc$GCC_VERSION"
+BUNDLE="$CACHE_ROOT/$ALTERA_DESIGN_NAME-quartus$QUARTUS_VERSION-gcc$GCC_VERSION"
+echo "Quartus: $QUARTUS_VERSION"
 echo "Toolchain: $("$CC" --version | head -1)"
 echo "BSP bundle: $BUNDLE"
 
@@ -84,11 +99,12 @@ if [ -f "$BUNDLE/SHA256SUMS" ]; then
 	exit 0
 fi
 
-echo "No cached BSP bundle for this design and toolchain; generating it"
+echo "No cached BSP bundle for this design and tool versions; generating it"
 WORK=$(mktemp -d "$CACHE_ROOT/.work.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 
 wget -q -O "$WORK/design.zip" "$ALTERA_DESIGN_URL"
+echo "$ALTERA_DESIGN_SHA256  $WORK/design.zip" | sha256sum -c -
 python3 -m zipfile -e "$WORK/design.zip" "$WORK/design"
 
 # The zip holds a single top-level folder; find the design root by its
