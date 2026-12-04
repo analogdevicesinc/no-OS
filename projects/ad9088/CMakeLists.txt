@@ -82,7 +82,7 @@ if(AD9088_SIM)
     )
     target_compile_definitions(no-os PRIVATE altera_irq_ops=sim_irq_ops)
     # Test of a design whose link cores are off the bus: GPIO-driven
-    # stand-ins replace rx_jesd / tx_jesd in the basic example.
+    # stand-ins replace rx_jesd / tx_jesd in the examples.
     option(AD9088_SIM_GPIO_JESD "Simulation: GPIO-driven link-core stand-ins" OFF)
     if(AD9088_SIM_GPIO_JESD)
         target_sources(ad9088 PRIVATE
