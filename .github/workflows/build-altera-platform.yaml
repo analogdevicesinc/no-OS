@@ -37,7 +37,6 @@ on:
       - next_stable
       - 'release/*'
       - '20*'
-      - 'feat/setup-nios-pipeline'
     paths-ignore:
       - '**/*.rst'
       - '**/*.md'
@@ -88,10 +87,11 @@ jobs:
       ALTERA_TOOLCHAIN_BIN: ${{ vars.ALTERA_TOOLCHAIN_BIN }}
       # Nios V reference design the BSP is generated from.
       ALTERA_DESIGN_URL: https://github.com/altera-fpga/agilex5e-nios-ed/releases/download/26.1.1/agilex5_niosv_g_soft_soc_system_example_design.zip
+      ALTERA_DESIGN_SHA256: 79ae3b910937a512ba2191d8b814d68c871194e5915c95bbb37e40448c591b84
       ALTERA_DESIGN_NAME: agilex5-niosv_g-soft_soc-26.1.1
       # Outside the checkout directory, so 'clean: false' and the repo cleanup
       # never touch the cached bundle.
-      ALTERA_BSP_CACHE: /no-OS-oss-altera-gh-agent/_work/altera-bsp
+      ALTERA_BSP_CACHE: ${{ vars.ALTERA_BSP_CACHE }}
     runs-on: noos-runner-altera
     timeout-minutes: 60
     steps:
