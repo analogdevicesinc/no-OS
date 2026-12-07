@@ -51,7 +51,7 @@ PROJECT_BRIEF          =
 # pixels and the maximum width should not exceed 200 pixels. Doxygen will copy
 # the logo to the output directory.
 
-PROJECT_LOGO           = ../../../../deps/doxygen-theme/adi-logo.png
+PROJECT_LOGO           =
 
 # The OUTPUT_DIRECTORY tag is used to specify the (relative or absolute) path
 # into which the generated documentation will be written. If a relative path is
@@ -1084,7 +1084,7 @@ HTML_FILE_EXTENSION    = .html
 # of the possible markers and block names see the documentation.
 # This tag requires that the tag GENERATE_HTML is set to YES.
 
-HTML_HEADER            = ../../../../deps/doxygen-theme/header.html
+HTML_HEADER            = "@DOXY_WORKING_DIR@/header.html"
 
 # The HTML_FOOTER tag can be used to specify a user-defined HTML footer for each
 # generated HTML page. If the tag is left blank doxygen will generate a standard
@@ -1094,7 +1094,7 @@ HTML_HEADER            = ../../../../deps/doxygen-theme/header.html
 # that doxygen normally uses.
 # This tag requires that the tag GENERATE_HTML is set to YES.
 
-HTML_FOOTER            = ../../../../deps/doxygen-theme/footer.html
+HTML_FOOTER            =
 
 # The HTML_STYLESHEET tag can be used to specify a user-defined cascading style
 # sheet that is used by each HTML page. It can be used to fine-tune the look of
@@ -1119,7 +1119,9 @@ HTML_STYLESHEET        =
 # list). For an example see the documentation.
 # This tag requires that the tag GENERATE_HTML is set to YES.
 
-HTML_EXTRA_STYLESHEET  = ../../../../deps/doxygen-theme/harmonic.css
+HTML_EXTRA_STYLESHEET  = "@AWESOME_DOXYGEN_BASE@/doxygen-awesome.css" \
+                         "@AWESOME_DOXYGEN_BASE@/doxygen-awesome-sidebar-only.css" \
+                         "@AWESOME_DOXYGEN_BASE@/doxygen-awesome-sidebar-only-darkmode-toggle.css"
 
 # The HTML_EXTRA_FILES tag can be used to specify one or more extra images or
 # other source files which should be copied to the HTML output directory. Note
@@ -1129,8 +1131,9 @@ HTML_EXTRA_STYLESHEET  = ../../../../deps/doxygen-theme/harmonic.css
 # files will be copied as-is; there are no commands or markers available.
 # This tag requires that the tag GENERATE_HTML is set to YES.
 
-HTML_EXTRA_FILES       = ../../../../deps/doxygen-theme/doxygen-awesome.css \
-                         ../../../../deps/doxygen-theme/doxygen-awesome-darkmode-toggle.js
+HTML_EXTRA_FILES       = "@AWESOME_DOXYGEN_BASE@/doxygen-awesome-darkmode-toggle.js" \
+                         "@AWESOME_DOXYGEN_BASE@/doxygen-awesome-fragment-copy-button.js" \
+                         "@AWESOME_DOXYGEN_BASE@/doxygen-awesome-paragraph-link.js"
 
 # The HTML_COLORSTYLE tag can be used to specify if the generated HTML output
 # should be rendered with a dark or light theme.
@@ -1179,7 +1182,7 @@ HTML_COLORSTYLE_GAMMA  = 80
 # The default value is: NO.
 # This tag requires that the tag GENERATE_HTML is set to YES.
 
-HTML_DYNAMIC_SECTIONS  = NO
+HTML_DYNAMIC_SECTIONS  = YES
 
 # With HTML_INDEX_NUM_ENTRIES one can control the preferred number of entries
 # shown in the various tree structured indices initially; the user can expand

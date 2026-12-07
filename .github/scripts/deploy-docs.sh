@@ -15,18 +15,13 @@ pip3 install pip --upgrade
 pip3 install -r ${TOP_DIR}/doc/sphinx/source/requirements.txt
 
 DOXYGEN_URL="https://sourceforge.net/projects/doxygen/files/rel-${VERSION}/doxygen-${VERSION}.src.tar.gz"
-DOXYGEN_THEME_URL="https://github.com/analogdevicesinc/doctools/releases/download/latest/adi-harmonic-doxygen-theme.tar.gz"
 
-mkdir -p ${DEPS_DIR}/doxygen ${DEPS_DIR}/doxygen-theme
+mkdir -p ${DEPS_DIR}/doxygen
 cd ${DEPS_DIR}
 
 # Download doxygen tools
 wget --no-check-certificate --quiet ${DOXYGEN_URL} > /dev/null
 tar --strip-components=1 -xvf doxygen-${VERSION}.src.tar.gz -C doxygen
-
-# Download doxygen theme
-wget --no-check-certificate --quiet ${DOXYGEN_THEME_URL} > /dev/null
-tar --strip-components=1 -xvf adi-harmonic-doxygen-theme.tar.gz -C doxygen-theme
 
 # Install doxygen
 cd doxygen
