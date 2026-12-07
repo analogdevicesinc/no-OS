@@ -448,6 +448,9 @@ static int iio_rd_wr_attribute(struct attr_fun_params *params,
 {
 	int16_t i = 0;
 
+	if (!attributes)
+		return -ENOENT;
+
 	/* Search attribute */
 	while (attributes[i].name) {
 		if (!strcmp(attr_name, attributes[i].name))
