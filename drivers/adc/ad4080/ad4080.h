@@ -583,11 +583,11 @@ int ad4080_gpio_read_data(struct ad4080_dev *dev,
 			  bool *data);
 
 /** Configure the config SPI interface during initialization */
-int ad4080_configuration_intf_init(struct ad4080_dev *device,
+int ad4080_configuration_intf_init(struct ad4080_dev *dev,
 				   struct ad4080_init_param init_param);
 
 /** Configure the data interface during initialization */
-int ad4080_data_intf_init(struct ad4080_dev *device,
+int ad4080_data_intf_init(struct ad4080_dev *dev,
 			  struct ad4080_init_param init_param);
 
 /** Initialize the device. */

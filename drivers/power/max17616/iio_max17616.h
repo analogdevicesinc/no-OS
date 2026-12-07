@@ -34,6 +34,6 @@ int max17616_iio_init(struct max17616_iio_desc **iio_desc,
 		      struct max17616_iio_desc_init_param *init_param);
 
 /** Free resources allocated by the initialization function. */
-int max17616_iio_remove(struct max17616_iio_desc *desc);
+int max17616_iio_remove(struct max17616_iio_desc *iio_desc);
 
 #endif /* IIO_MAX17616_H_ */

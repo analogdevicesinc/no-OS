@@ -225,7 +225,7 @@ int max14001_init(struct max14001_dev **device,
 int max14001_init_config(struct max14001_dev *dev);
 
 /** Enable write to registers. */
-int max14001_wen(struct max14001_dev *dev, bool write_enable);
+int max14001_wen(struct max14001_dev *dev, bool enable);
 
 /** Full reset, same effect as power on reset. */
 int max14001_full_reset(struct max14001_dev *dev);

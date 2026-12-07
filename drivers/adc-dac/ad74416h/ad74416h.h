@@ -646,16 +646,16 @@ int ad74416h_nb_active_channels(struct ad74416h_desc *, uint8_t *);
 int ad74416h_set_info(struct ad74416h_desc *desc, uint16_t mode);
 
 /** Set the operation mode for a specific channel */
-int ad74416h_set_channel_function(struct ad74416h_desc *,
-				  uint32_t, enum ad74416h_op_mode);
+int ad74416h_set_channel_function(struct ad74416h_desc *desc,
+				  uint32_t ch, enum ad74416h_op_mode ch_func);
 
 /** Set the voltage range for a specific channel */
 int ad74416h_set_channel_vout_range(struct ad74416h_desc *desc, uint32_t ch,
 				    enum ad74416h_vout_range vout_range);
 
 /** Set the current limit for a specific DAC channel in vout mode */
-int ad74416h_set_channel_i_limit(struct ad74416h_desc *, uint32_t,
-				 enum ad74416h_i_limit);
+int ad74416h_set_channel_i_limit(struct ad74416h_desc *desc, uint32_t ch,
+				 enum ad74416h_i_limit i_limit);
 
 /** Read the raw ADC raw conversion value */
 int ad74416h_get_raw_adc_result(struct ad74416h_desc *, uint32_t,
@@ -672,27 +672,28 @@ int ad74416h_set_diag_channel_enable(struct ad74416h_desc *, uint32_t, bool);
 int ad74416h_get_adc_range(struct ad74416h_desc *, uint32_t, uint16_t *);
 
 /** Set the ADC measurement range for a specific channel */
-int ad74416h_set_adc_range(struct ad74416h_desc *, uint32_t,
-			   enum ad74416h_adc_range);
+int ad74416h_set_adc_range(struct ad74416h_desc *desc, uint32_t ch,
+			   enum ad74416h_adc_range val);
 
 /** Get the ADC sample rate. */
 int ad74416h_get_adc_rate(struct ad74416h_desc *, uint32_t,
 			  enum ad74416h_adc_rate *);
 
 /** Set the ADC sample rate. */
-int ad74416h_set_adc_rate(struct ad74416h_desc *, uint32_t,
-			  enum ad74416h_adc_rate);
+int ad74416h_set_adc_rate(struct ad74416h_desc *desc, uint32_t ch,
+			  enum ad74416h_adc_rate val);
 
 /** Get the ADC input node */
 int ad74416h_get_adc_conv_mux(struct ad74416h_desc *, uint32_t,
 			      enum ad74416h_adc_conv_mux *);
 
 /** Set the ADC input node */
-int ad74416h_set_adc_conv_mux(struct ad74416h_desc *, uint32_t,
-			      enum ad74416h_adc_conv_mux);
+int ad74416h_set_adc_conv_mux(struct ad74416h_desc *desc, uint32_t ch,
+			      enum ad74416h_adc_conv_mux val);
 
 /** Start or stop ADC conversions */
-int ad74416h_set_adc_conv_seq(struct ad74416h_desc *, enum ad74416h_conv_seq);
+int ad74416h_set_adc_conv_seq(struct ad74416h_desc *desc,
+			      enum ad74416h_conv_seq status);
 
 /** Get a single ADC raw value for a specific channel, then power down the ADC */
 int ad74416h_get_adc_single(struct ad74416h_desc *, uint32_t, uint32_t *);
@@ -704,8 +705,8 @@ int ad74416h_get_temp(struct ad74416h_desc *, uint32_t, uint16_t *);
 int ad74416h_set_channel_dac_code(struct ad74416h_desc *, uint32_t, uint16_t);
 
 /** Set which diagnostic value to be loaded in the DIAG_RESULT register */
-int ad74416h_set_diag(struct ad74416h_desc *, uint32_t,
-		      enum ad74416h_diag_mode);
+int ad74416h_set_diag(struct ad74416h_desc *desc, uint32_t ch,
+		      enum ad74416h_diag_mode diag_code);
 
 /** Get the diagnostic value for a specific channel */
 int ad74416h_get_diag(struct ad74416h_desc *, uint32_t, uint16_t *);
@@ -714,8 +715,8 @@ int ad74416h_get_diag(struct ad74416h_desc *, uint32_t, uint16_t *);
  * Set the debounce mode for the IOx inputs when the ADC is running in digital
  * input mode.
  */
-int ad74416h_set_debounce_mode(struct ad74416h_desc *, uint32_t,
-			       enum ad74416h_debounce_mode);
+int ad74416h_set_debounce_mode(struct ad74416h_desc *desc, uint32_t ch,
+			       enum ad74416h_debounce_mode mode);
 
 /**
  * Set the debounce settle time for the IOx inputs when the ADC is
@@ -727,8 +728,8 @@ int ad74416h_set_debounce_time(struct ad74416h_desc *, uint32_t, uint32_t);
 int ad74416h_gpio_get(struct ad74416h_desc *, uint32_t, uint8_t *);
 
 /** Set the GPIO operation mode */
-int ad74416h_set_gpio_config(struct ad74416h_desc *, uint32_t,
-			     enum ad74416h_gpio_select);
+int ad74416h_set_gpio_config(struct ad74416h_desc *desc, uint32_t ch,
+			     enum ad74416h_gpio_select config);
 
 /**
  * Set the threshold, for which a signal would be considered high,
@@ -747,9 +748,9 @@ int ad74416h_get_live(struct ad74416h_desc *,
 		      union ad74416h_live_status *);
 
 /** Configure and enable slew rate control for a DAC on a specific channel */
-int ad74416h_dac_slew_enable(struct ad74416h_desc *, uint32_t,
-			     enum ad74416h_slew_lin_step,
-			     enum ad74416h_lin_rate);
+int ad74416h_dac_slew_enable(struct ad74416h_desc *desc, uint32_t ch,
+			     enum ad74416h_slew_lin_step step,
+			     enum ad74416h_lin_rate rate);
 
 /** Disable the slew rate control */
 int ad74416h_dac_slew_disable(struct ad74416h_desc *, uint32_t);

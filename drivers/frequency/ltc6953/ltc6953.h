@@ -139,21 +139,21 @@ struct ltc6953_dev {
 };
 
 /** LTC6953 SPI Initialization **/
-int ltc6953_init(struct ltc6953_dev **dev,
+int ltc6953_init(struct ltc6953_dev **device,
 		 struct ltc6953_init_param *init_param);
 
 /** LTC6953 Resource deallocation **/
 int ltc6953_remove(struct ltc6953_dev *dev);
 
 /** LTC6953 Power-on reset **/
-int ltc6953_reset(struct ltc6953_dev *dev);
+int ltc6953_reset(struct ltc6953_dev *device);
 
 /** LTC6953 SPI Single byte Write register**/
-int ltc6953_write(struct ltc6953_dev *dev, uint8_t addr,
+int ltc6953_write(struct ltc6953_dev *dev, uint8_t reg_addr,
 		  uint16_t data);
 
 /** LTC6953 SPI Single byte Read register**/
-int ltc6953_read(struct ltc6953_dev *dev, uint8_t addr,
+int ltc6953_read(struct ltc6953_dev *dev, uint8_t reg_addr,
 		 uint8_t *data);
 
 /** LTC6953 SPI Single byte Update register **/

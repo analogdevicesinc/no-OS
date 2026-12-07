@@ -135,30 +135,33 @@ int max22196_reg_read(struct max22196_desc *, uint32_t, uint32_t *);
 int max22196_reg_update(struct max22196_desc *, uint32_t, uint32_t, uint32_t);
 
 /** Set mode to a specific channel. */
-int max22196_set_mode(struct max22196_desc *, uint32_t, enum max22196_mode);
+int max22196_set_mode(struct max22196_desc *desc, uint32_t ch,
+		      enum max22196_mode mode);
 
 /** Set configuration for a specific channel. */
-int max22196_chan_cfg(struct max22196_desc *, uint32_t, uint32_t,
-		      enum max22196_curr);
+int max22196_chan_cfg(struct max22196_desc *desc, uint32_t ch, uint32_t hi_thr,
+		      enum max22196_curr curr);
 
 /** Set filter values for a specific channel. */
-int max22196_filter_set(struct max22196_desc *, uint32_t, uint32_t, uint32_t,
-			enum max22196_delay);
+int max22196_filter_set(struct max22196_desc *desc, uint32_t ch,
+			uint32_t flt_en, uint32_t clr_filtr,
+			enum max22196_delay delay);
 
 /** Read filter values for a specific channel. */
 int max22196_filter_get(struct max22196_desc *, uint32_t, uint32_t *,
 			uint32_t *, enum max22196_delay *);
 
 /** Set fault masks for requested fault. */
-int max22196_fault_mask_set(struct max22196_desc *, enum max22196_fault_mask,
-			    bool);
+int max22196_fault_mask_set(struct max22196_desc *desc,
+			    enum max22196_fault_mask fault_mask, bool enabled);
 
 /** Get fault masks state for requested fault. */
-int max22196_fault_mask_get(struct max22196_desc *, enum max22196_fault_mask,
-			    bool *);
+int max22196_fault_mask_get(struct max22196_desc *desc,
+			    enum max22196_fault_mask fault_mask, bool *enabled);
 
 /** Set global configurations manually if desired. */
-int max22196_global_cfg(struct max22196_desc *, enum max22196_global_cfg, bool);
+int max22196_global_cfg(struct max22196_desc *desc,
+			enum max22196_global_cfg global_cfg, bool enabled);
 
 /** Set channel counter for a specific channel. */
 int max22196_set_chan_cnt(struct max22196_desc *, uint32_t, uint16_t);

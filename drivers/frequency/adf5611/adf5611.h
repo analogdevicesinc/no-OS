@@ -573,7 +573,7 @@ int adf5611_get_rfout(struct adf5611_dev *dev, uint64_t *val);
 int adf5611_set_freq(struct adf5611_dev *dev);
 
 /** ADF5611 Initialization */
-int adf5611_init(struct adf5611_dev **device,
+int adf5611_init(struct adf5611_dev **dev,
 		 struct adf5611_init_param *init_param);
 
 /** ADF5611 Remove */

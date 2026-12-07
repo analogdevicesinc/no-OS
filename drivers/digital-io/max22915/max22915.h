@@ -105,7 +105,7 @@ struct max22915_init_param {
 };
 
 /** Initialize and configure the MAX22915 device */
-int max22915_init(struct max22915_desc **desc,
+int max22915_init(struct max22915_desc **device,
 		  struct max22915_init_param *init_param);
 
 /** Write register data to MAX22915 */
@@ -151,6 +151,6 @@ int max22915_set_sw_state(struct max22915_desc *dev,
 			  enum max22915_sw_state state);
 
 /** Free the resources allocated during init */
-int max22915_remove(struct max22915_desc *desc);
+int max22915_remove(struct max22915_desc *dev);
 
 #endif /* MAX22915_H_ */

@@ -596,7 +596,7 @@ int adf4368_get_phase(struct adf4368_dev *dev, uint32_t *phase_fs,
 int adf4368_set_default_regs(struct adf4368_dev *dev, bool spi_4wire);
 
 /** ADF4368 Get default registers and check */
-int adf4368_get_default_regs(struct adf4368_dev *dev, bool *spi_4wire);
+int adf4368_get_default_regs(struct adf4368_dev *dev, bool *check);
 
 /** ADF4368 Sets frequency */
 int adf4368_set_freq(struct adf4368_dev *dev);
@@ -627,7 +627,7 @@ int adf4368_save_vco_cal(struct adf4368_dev *dev);
 int adf4368_manual_cal_set_freq(struct adf4368_dev *dev);
 
 /** ADF4368 Initialization */
-int adf4368_init(struct adf4368_dev **device,
+int adf4368_init(struct adf4368_dev **dev,
 		 struct adf4368_init_param *init_param);
 
 /** ADF4368 Remove */

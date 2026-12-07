@@ -198,7 +198,7 @@ int ad719x_remove(struct ad719x_dev *dev);
 
 /*! Writes data into a register. */
 int ad719x_set_register_value(struct ad719x_dev *dev, uint8_t reg_addr,
-			      uint32_t reg_value, uint8_t bytes_number);
+			      uint32_t reg_val, uint8_t bytes_number);
 
 /*! Reads the value of a register. */
 int ad719x_get_register_value(struct ad719x_dev *dev, uint8_t reg_addr,
@@ -245,7 +245,7 @@ int ad719x_set_bridge_switch(struct ad719x_dev *dev, uint8_t bpdsw_select);
 
 /*! Selects the polarity of the conversion and the ADC input range. */
 int ad719x_range_setup(struct ad719x_dev *dev,
-		       uint8_t polarity, enum ad719x_adc_gain range);
+		       uint8_t polarity, enum ad719x_adc_gain gain);
 
 /*! Returns the result of a single conversion. */
 int ad719x_single_conversion(struct ad719x_dev *dev, uint32_t *reg_data);

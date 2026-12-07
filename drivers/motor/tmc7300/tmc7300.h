@@ -172,14 +172,15 @@ int tmc7300_reg_write(struct tmc7300_desc *, uint32_t, uint32_t);
 int tmc7300_reg_update(struct tmc7300_desc *, uint32_t, uint32_t, uint32_t);
 
 /*! Read the LI{A,B} field, indicating if the bridge output is current limited or not */
-int tmc7300_get_load_indicator(struct tmc7300_desc *, enum tmc7300_bridge,
-			       uint32_t *);
+int tmc7300_get_load_indicator(struct tmc7300_desc *desc,
+			       enum tmc7300_bridge bridge, uint32_t *val);
 
 /*! Set the state of the bridge driver */
 int tmc7300_drv_enable(struct tmc7300_desc *, bool);
 
 /*! Set the value of the PWM duty cycle. The sign specifies the full bridge output direction */
-int tmc7300_set_pwm_duty(struct tmc7300_desc *, enum tmc7300_bridge, int32_t);
+int tmc7300_set_pwm_duty(struct tmc7300_desc *desc, enum tmc7300_bridge bridge,
+			 int32_t duty);
 
 /*! Set the delay in the device's UART access response */
 int tmc7300_set_send_delay(struct tmc7300_desc *, uint8_t);
@@ -197,11 +198,11 @@ int tmc7300_get_drv_status(struct tmc7300_desc *, union tmc7300_drv_status *);
 int tmc7300_get_ioin(struct tmc7300_desc *, union tmc7300_ioin *);
 
 /*! Set the standstill mode (freewheeling/braking). The PWM output will be stopped. */
-int tmc7300_set_standstill_mode(struct tmc7300_desc *,
-				enum tmc7300_standstill_mode);
+int tmc7300_set_standstill_mode(struct tmc7300_desc *desc,
+				enum tmc7300_standstill_mode mode);
 
 /*! Set the PWM frequency */
-int tmc7300_set_pwm_freq(struct tmc7300_desc *, enum tmc7300_pwm_freq);
+int tmc7300_set_pwm_freq(struct tmc7300_desc *desc, enum tmc7300_pwm_freq freq);
 
 /*! Read the PWM frequency */
 int tmc7300_get_pwm_freq(struct tmc7300_desc *, enum tmc7300_pwm_freq *);
@@ -210,11 +211,13 @@ int tmc7300_get_pwm_freq(struct tmc7300_desc *, enum tmc7300_pwm_freq *);
 int tmc7300_get_blank_time(struct tmc7300_desc *, enum tmc7300_blank_time *);
 
 /*! Set the comparator's blank time. */
-int tmc7300_set_blank_time(struct tmc7300_desc *, enum tmc7300_blank_time);
+int tmc7300_set_blank_time(struct tmc7300_desc *desc,
+			   enum tmc7300_blank_time time);
 
 /*! Set the PWM duty cycle in the 0 - 255 (0% - 100%) range and the output direction (CW/CCW) */
-int tmc7300_set_pwm_duty_dir(struct tmc7300_desc *, enum tmc7300_bridge,
-			     uint8_t, enum tmc7300_motor_dir);
+int tmc7300_set_pwm_duty_dir(struct tmc7300_desc *desc,
+			     enum tmc7300_bridge bridge, uint8_t duty,
+			     enum tmc7300_motor_dir dir);
 
 /*! Configure the initial state of the TMC7300 */
 int tmc7300_init(struct tmc7300_desc **, struct tmc7300_init_param *);

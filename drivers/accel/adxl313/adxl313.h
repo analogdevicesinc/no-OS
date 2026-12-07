@@ -607,7 +607,7 @@ int adxl313_set_inactivity_detection(struct adxl313_dev *dev,
 				     uint8_t inact_axes,
 				     uint8_t inact_ac_dc,
 				     uint32_t inact_thresh_ug,
-				     uint8_t inact_time,
+				     uint8_t inact_time_s,
 				     uint8_t int_pin);
 
 /*! Set output data rate (ODR). */
