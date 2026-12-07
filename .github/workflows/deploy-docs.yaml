@@ -62,7 +62,7 @@ jobs:
           TOP_DIR: ${{ github.workspace }}
           DEPS_DIR: ${{ github.workspace }}/deps
           NUM_JOBS: ${{ env.NUM_JOBS }}
-          VERSION: '1.13.2'
+          VERSION: '1.18.0'
           TARGET_BRANCH: ${{ github.base_ref }}
 
       # Site layout: sphinx html at the root, doxygen under /doxygen/, plus
