@@ -291,7 +291,7 @@ int adxl355_set_op_mode(struct adxl355_dev *dev, enum adxl355_op_mode op_mode);
 
 /*! Reads the device current operation mode. */
 int adxl355_get_op_mode(struct adxl355_dev *dev,
-			enum adxl355_op_mode *read_op_mode);
+			enum adxl355_op_mode *op_mode);
 
 /*! Performs soft reset of the device. */
 int adxl355_soft_reset(struct adxl355_dev *dev);

@@ -629,7 +629,7 @@ int ad552xr_set_sync_async_ldac(struct ad552xr_dev *dev,
 
 /** Set LDAC/TGP edge trigger. */
 int ad552xr_set_hw_edge_trigger(struct ad552xr_dev *dev,
-				uint8_t chn,
+				uint8_t ch,
 				enum ad552xr_ldac_edge_trig trig_edge);
 
 /** Set LDAC/TGP source pin.  */

@@ -592,7 +592,8 @@ int max30009_set_fifo_watermark(struct max30009_dev *device,
 				uint8_t watermark);
 
 /** Gets the FIFO watermark level of the device. */
-int max30009_get_fifo_watermark(struct max30009_dev *desc, uint8_t *watermark);
+int max30009_get_fifo_watermark(struct max30009_dev *device,
+				uint8_t *watermark);
 
 /** Set FIFO rollover mode */
 int max30009_set_fifo_rollover(struct max30009_dev *device, bool rollover);

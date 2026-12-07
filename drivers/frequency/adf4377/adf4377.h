@@ -733,7 +733,7 @@ int adf4377_get_cp_i(struct adf4377_dev *dev, int32_t *reg_val);
 int adf4377_set_bleed_word(struct adf4377_dev *dev, int32_t word);
 
 /** adf4377 Get bleed current attribute */
-int adf4377_get_bleed_word(struct adf4377_dev *dev, int32_t *word);
+int adf4377_get_bleed_word(struct adf4377_dev *dev, int32_t *bleed_word);
 
 /** ADF4377 Set output frequency attribute */
 int adf4377_set_rfout(struct adf4377_dev *dev, uint64_t val);

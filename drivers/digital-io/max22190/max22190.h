@@ -100,16 +100,16 @@ enum max22190_fault_enable {
 };
 
 /** Set filter values for specific channel. */
-int max22190_filter_set(struct max22190_desc *, uint32_t, uint32_t,
-			uint32_t, enum max22190_delay);
+int max22190_filter_set(struct max22190_desc *desc, uint32_t ch, uint32_t clrf,
+			uint32_t fbp, enum max22190_delay delay);
 
 /** Get filter values for specific channel. */
 int max22190_filter_get(struct max22190_desc *, uint32_t, uint32_t *,
 			uint32_t *, enum max22190_delay *);
 
 /** Switch the state of a specific channel to disabled/enabled. */
-int max22190_chan_state(struct max22190_desc *, uint32_t,
-			enum max22190_ch_state);
+int max22190_chan_state(struct max22190_desc *desc, uint32_t ch,
+			enum max22190_ch_state state);
 
 /** Get the Wire Break detection state of a specific channel. */
 int max22190_wbe_get(struct max22190_desc *, uint32_t, bool *);
@@ -118,12 +118,14 @@ int max22190_wbe_get(struct max22190_desc *, uint32_t, bool *);
 int max22190_wbe_set(struct max22190_desc *, uint32_t, bool);
 
 /** Set fault enable bit in the fault registers. */
-int max22190_fault_enable_set(struct max22190_desc *,
-			      enum max22190_fault_enable, bool);
+int max22190_fault_enable_set(struct max22190_desc *desc,
+			      enum max22190_fault_enable fault_enable,
+			      bool enabled);
 
 /** Get fault enable bit from the fault registers. */
-int max22190_fault_enable_get(struct max22190_desc *,
-			      enum max22190_fault_enable, bool *);
+int max22190_fault_enable_get(struct max22190_desc *desc,
+			      enum max22190_fault_enable fault_enable,
+			      bool *enabled);
 
 /** Read the register of the MAX22190 device. */
 int max22190_reg_read(struct max22190_desc *, uint32_t, uint32_t *);

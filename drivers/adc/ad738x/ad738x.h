@@ -213,7 +213,7 @@ int32_t ad738x_reference_sel(struct ad738x_dev *dev,
 			     enum ad738x_ref_sel ref_sel);
 /** Select the channels to be used. */
 int32_t ad738x_ch_seq_sel(struct ad738x_dev *dev,
-			  enum ad738x_ch_seq_sel ch_seq_sel);
+			  enum ad738x_ch_seq_sel ch);
 /** Read data from device. */
 int32_t ad738x_read_data(struct ad738x_dev *dev,
 			 uint32_t *buf,

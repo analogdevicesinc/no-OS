@@ -335,7 +335,8 @@ struct ad74413r_desc {
 int ad74413r_dac_voltage_to_code(uint32_t, uint32_t *);
 
 /** Convert a voltage range from an enum representation to a millivolt value */
-int ad74413r_range_to_voltage_range(enum ad74413r_adc_range, uint32_t *);
+int ad74413r_range_to_voltage_range(enum ad74413r_adc_range range,
+				    uint32_t *val);
 
 int ad74413r_range_to_voltage_offset(enum ad74413r_adc_range, int32_t *);
 
@@ -368,8 +369,8 @@ int ad74413r_set_info(struct ad74413r_desc *desc, uint16_t mode);
 int ad74413r_reset(struct ad74413r_desc *);
 
 /** Set the operation mode for a specific channel */
-int ad74413r_set_channel_function(struct ad74413r_desc *,
-				  uint32_t, enum ad74413r_op_mode);
+int ad74413r_set_channel_function(struct ad74413r_desc *desc,
+				  uint32_t ch, enum ad74413r_op_mode ch_func);
 
 /** Read the raw ADC raw conversion value */
 int ad74413r_get_raw_adc_result(struct ad74413r_desc *, uint32_t,
@@ -394,27 +395,28 @@ int ad74413r_get_adc_diag_rejection(struct ad74413r_desc *,
 				    enum ad74413r_rejection *);
 
 /** Set the rejection setting for a specific channel */
-int ad74413r_set_adc_rejection(struct ad74413r_desc *, uint32_t,
-			       enum ad74413r_rejection);
+int ad74413r_set_adc_rejection(struct ad74413r_desc *desc, uint32_t ch,
+			       enum ad74413r_rejection val);
 
 /** Get the ADC sample rate. */
 int ad74413r_get_adc_rate(struct ad74413r_desc *, uint32_t,
 			  enum ad74413r_adc_sample *);
 
 /** Set the ADC sample rate. */
-int ad74413r_set_adc_rate(struct ad74413r_desc *, uint32_t,
-			  enum ad74413r_adc_sample);
+int ad74413r_set_adc_rate(struct ad74413r_desc *desc, uint32_t ch,
+			  enum ad74413r_adc_sample val);
 
 /** Get the ADC sample rate for the diagnostics channels. */
 int ad74413r_get_adc_diag_rate(struct ad74413r_desc *, uint32_t,
 			       enum ad74413r_adc_sample *);
 
 /** Set the ADC sample rate for the diagnostics channels. */
-int ad74413r_set_adc_diag_rate(struct ad74413r_desc *, uint32_t,
-			       enum ad74413r_adc_sample);
+int ad74413r_set_adc_diag_rate(struct ad74413r_desc *desc, uint32_t ch,
+			       enum ad74413r_adc_sample val);
 
 /** Start or stop ADC conversions */
-int ad74413r_set_adc_conv_seq(struct ad74413r_desc *, enum ad74413r_conv_seq);
+int ad74413r_set_adc_conv_seq(struct ad74413r_desc *desc,
+			      enum ad74413r_conv_seq status);
 
 /** Get a single ADC raw value for a specific channel, then power down the ADC */
 int ad74413r_get_adc_single(struct ad74413r_desc *, uint32_t, uint16_t *, bool);
@@ -430,8 +432,8 @@ int ad74413r_get_temp(struct ad74413r_desc *, uint32_t, uint16_t *);
 int ad74413r_set_channel_dac_code(struct ad74413r_desc *, uint32_t, uint16_t);
 
 /** Set which diagnostic value to be loaded in the DIAG_RESULT register */
-int ad74413r_set_diag(struct ad74413r_desc *, uint32_t,
-		      enum ad74413r_diag_mode);
+int ad74413r_set_diag(struct ad74413r_desc *desc, uint32_t ch,
+		      enum ad74413r_diag_mode diag_code);
 
 /** Get the diagnostic value for a specific channel */
 int ad74413r_get_diag(struct ad74413r_desc *, uint32_t, uint16_t *);
@@ -440,8 +442,8 @@ int ad74413r_get_diag(struct ad74413r_desc *, uint32_t, uint16_t *);
  * Set the debounce mode for the IOx inputs when the ADC is running in digital
  * input mode.
  */
-int ad74413r_set_debounce_mode(struct ad74413r_desc *, uint32_t,
-			       enum ad74413r_debounce_mode);
+int ad74413r_set_debounce_mode(struct ad74413r_desc *desc, uint32_t ch,
+			       enum ad74413r_debounce_mode mode);
 
 /**
  * Set the debounce settle time for the IOx inputs when the ADC is
@@ -453,8 +455,8 @@ int ad74413r_set_debounce_time(struct ad74413r_desc *, uint32_t, uint32_t);
 int ad74413r_gpo_get(struct ad74413r_desc *, uint32_t, uint8_t *);
 
 /** Set the GPO operation mode */
-int ad74413r_set_gpo_config(struct ad74413r_desc *, uint32_t,
-			    enum ad74413r_gpo_select);
+int ad74413r_set_gpo_config(struct ad74413r_desc *desc, uint32_t ch,
+			    enum ad74413r_gpo_select config);
 
 /**
  * Set the threshold, for which a signal would be considered high,
@@ -482,9 +484,9 @@ int ad74413r_set_dac_clear_code(struct ad74413r_desc *, uint32_t, uint16_t);
 int ad74413r_clear_dac(struct ad74413r_desc *, uint32_t);
 
 /** Configure and enable slew rate control for a DAC on a specific channel */
-int ad74413r_dac_slew_enable(struct ad74413r_desc *, uint32_t,
-			     enum ad74413r_slew_lin_step,
-			     enum ad74413r_lin_rate);
+int ad74413r_dac_slew_enable(struct ad74413r_desc *desc, uint32_t ch,
+			     enum ad74413r_slew_lin_step step,
+			     enum ad74413r_lin_rate rate);
 
 /** Disable the slew rate control */
 int ad74413r_dac_slew_disable(struct ad74413r_desc *, uint32_t);

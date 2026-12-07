@@ -208,38 +208,43 @@ int32_t max22017_gpio_set_value(struct no_os_gpio_desc *, uint8_t);
 int32_t max22017_gpio_get_value(struct no_os_gpio_desc *, uint8_t *);
 
 /** Set timeout settings. */
-int max22017_set_timeout(struct max22017_desc *, bool, bool,
-			 enum max22017_timeout_sel);
+int max22017_set_timeout(struct max22017_desc *desc, bool timeout_cnfg,
+			 bool timeout_en, enum max22017_timeout_sel timeout);
 
 /** Set data for specific channel. */
-int max22017_set_data(struct max22017_desc *, enum max22017_channel, int32_t);
+int max22017_set_data(struct max22017_desc *desc, enum max22017_channel ch,
+		      int32_t data);
 
 /** Get data from specific channel. */
-int max22017_get_data(struct max22017_desc *, enum max22017_channel, int32_t *);
+int max22017_get_data(struct max22017_desc *desc, enum max22017_channel ch,
+		      int32_t *data);
 
 /** Set slew rate settings for specific channel. */
-int max22017_slew_rate(struct max22017_desc *, enum max22017_channel,
-		       enum max22017_sr_step_size, enum max22017_sr_update_rate,
-		       bool, bool);
+int max22017_slew_rate(struct max22017_desc *desc, enum max22017_channel ch,
+		       enum max22017_sr_step_size step_size,
+		       enum max22017_sr_update_rate update_rate, bool enable,
+		       bool hart);
 
 /** Calibrate the offset of a specific channel. */
-int max22017_offset_calib(struct max22017_desc *, enum max22017_channel,
-			  int16_t);
+int max22017_offset_calib(struct max22017_desc *desc, enum max22017_channel ch,
+			  int16_t offset);
 
 /** Adjust the gain of a specific channel. */
-int max22017_gain_calib(struct max22017_desc *, enum max22017_channel,
-			uint16_t);
+int max22017_gain_calib(struct max22017_desc *desc, enum max22017_channel ch,
+			uint16_t gain);
 
 /** Set operation mode for specific channel. */
-int max22017_op_mode(struct max22017_desc *, enum max22017_channel,
-		     enum max22017_op_mode);
+int max22017_op_mode(struct max22017_desc *desc, enum max22017_channel ch,
+		     enum max22017_op_mode op_mode);
 
 /** Set AO configuration settings for specific channel. */
-int max22017_config(struct max22017_desc *, enum max22017_channel,
-		    enum max22017_out_mode, enum max22017_cm_sense, bool);
+int max22017_config(struct max22017_desc *desc, enum max22017_channel ch,
+		    enum max22017_out_mode uni, enum max22017_cm_sense cm_sense,
+		    bool ldac);
 
 /** Soft-reset the MAX22017. */
-int max22017_soft_reset(struct max22017_desc *, enum max22017_channel, bool);
+int max22017_soft_reset(struct max22017_desc *desc, enum max22017_channel ch,
+			bool coeff_only);
 
 /** Read register value from the MAX22017. */
 int max22017_reg_read(struct max22017_desc *, uint32_t, uint32_t *);

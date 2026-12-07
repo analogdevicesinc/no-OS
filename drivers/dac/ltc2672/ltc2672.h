@@ -193,16 +193,17 @@ int ltc2672_reset(struct ltc2672_dev *);
 int ltc2672_transaction(struct ltc2672_dev *device, uint32_t, bool);
 
 /** Convert current into dac code */
-uint32_t ltc2672_current_to_code(struct ltc2672_dev *device, uint32_t,
-				 enum ltc2672_dac_ch);
+uint32_t ltc2672_current_to_code(struct ltc2672_dev *device,
+				 uint32_t dac_current,
+				 enum ltc2672_dac_ch out_ch);
 
 /** Set the dac code for a selected DAC channel */
 int ltc2672_set_code_channel(struct ltc2672_dev *device, uint16_t code,
 			     enum ltc2672_dac_ch out_ch);
 
 /** Set the current for a selected DAC channel */
-int ltc2672_set_current_channel(struct ltc2672_dev *, uint32_t,
-				enum ltc2672_dac_ch);
+int ltc2672_set_current_channel(struct ltc2672_dev *device, uint32_t current,
+				enum ltc2672_dac_ch out_ch);
 
 /** Set the dac code for all DAC channels */
 int ltc2672_set_code_all_channels(struct ltc2672_dev *device, uint16_t code);
@@ -211,31 +212,38 @@ int ltc2672_set_code_all_channels(struct ltc2672_dev *device, uint16_t code);
 int ltc2672_set_current_all_channels(struct ltc2672_dev *, uint32_t);
 
 /** Set the output span for a selected DAC channel */
-int ltc2672_set_span_channel(struct ltc2672_dev *, enum ltc2672_out_range,
-			     enum ltc2672_dac_ch);
+int ltc2672_set_span_channel(struct ltc2672_dev *device,
+			     enum ltc2672_out_range ch_span,
+			     enum ltc2672_dac_ch out_ch);
 
 /** Set the output span for all DAC channels */
-int ltc2672_set_span_all_channels(struct ltc2672_dev *, enum ltc2672_out_range);
+int ltc2672_set_span_all_channels(struct ltc2672_dev *device,
+				  enum ltc2672_out_range ch_span);
 
 /** Power down the LTC2672-XX */
 int ltc2672_chip_power_down(struct ltc2672_dev *);
 
 /** Power down a selected DAC channel */
-int ltc2672_power_down_channel(struct ltc2672_dev *, enum ltc2672_dac_ch);
+int ltc2672_power_down_channel(struct ltc2672_dev *device,
+			       enum ltc2672_dac_ch out_ch);
 
 /** Power down all DAC channels */
 int ltc2672_power_down_all_channels(struct ltc2672_dev *);
 
 /** Configure the LTC2672-XX MUX pin output for selected measurement */
-int ltc2672_monitor_mux(struct ltc2672_dev *, enum ltc2672_mux_commands);
+int ltc2672_monitor_mux(struct ltc2672_dev *device,
+			enum ltc2672_mux_commands mux_comm);
 
 /** Setup selected channel's reg A and B */
-int ltc2672_setup_toggle_channel(struct ltc2672_dev *, enum ltc2672_dac_ch,
-				 uint32_t, uint32_t);
+int ltc2672_setup_toggle_channel(struct ltc2672_dev *device,
+				 enum ltc2672_dac_ch out_ch,
+				 uint32_t current_reg_a,
+				 uint32_t current_reg_b);
 
 /** Writes to the input register of a selected DAC channel */
-int ltc2672_write_input_register_channel(struct ltc2672_dev *,
-		enum ltc2672_dac_ch, uint32_t, bool);
+int ltc2672_write_input_register_channel(struct ltc2672_dev *device,
+		enum ltc2672_dac_ch out_ch,
+		uint32_t current_reg, bool is_reg_a);
 
 /** Writes to the input register of all DAC channels */
 int ltc2672_write_input_register_all_channels(struct ltc2672_dev *, uint32_t,
@@ -251,7 +259,8 @@ int ltc2672_global_toggle(struct ltc2672_dev *, bool);
 int ltc2672_config_command(struct ltc2672_dev *, uint8_t);
 
 /** Update a selected DAC channel */
-int ltc2672_update_channel(struct ltc2672_dev *, enum ltc2672_dac_ch);
+int ltc2672_update_channel(struct ltc2672_dev *device,
+			   enum ltc2672_dac_ch out_ch);
 
 /** Update all DAC channels */
 int ltc2672_update_all_channels(struct ltc2672_dev *);

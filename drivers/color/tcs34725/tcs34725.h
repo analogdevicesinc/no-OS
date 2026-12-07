@@ -66,7 +66,7 @@ int tcs34725_get_rgbc(struct tcs34725_desc *desc, uint16_t *r, uint16_t *g,
 
 /** Initialize the device structure */
 int tcs34725_init(struct tcs34725_desc **desc,
-		  struct tcs34725_init_param *param);
+		  struct tcs34725_init_param *init_param);
 
 /** Free the device descriptor */
 int tcs34725_remove(struct tcs34725_desc *desc);

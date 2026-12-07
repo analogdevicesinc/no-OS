@@ -338,34 +338,34 @@ int ad5460_reg_update(struct ad5460_desc *, uint32_t, uint16_t,
 		      uint16_t);
 
 /** Set the operation mode for a specific channel */
-int ad5460_set_channel_function(struct ad5460_desc *,
-				uint32_t, enum ad5460_op_mode);
+int ad5460_set_channel_function(struct ad5460_desc *desc,
+				uint32_t ch, enum ad5460_op_mode ch_func);
 
 /** Set the voltage range for a specific channel */
-int ad5460_set_channel_vout_range(struct ad5460_desc *, uint32_t,
-				  enum ad5460_vout_range);
+int ad5460_set_channel_vout_range(struct ad5460_desc *desc, uint32_t ch,
+				  enum ad5460_vout_range vout_range);
 
 /** Set the current range for a specific channel */
-int ad5460_set_channel_iout_range(struct ad5460_desc *, uint32_t,
-				  enum ad5460_iout_range);
+int ad5460_set_channel_iout_range(struct ad5460_desc *desc, uint32_t ch,
+				  enum ad5460_iout_range iout_range);
 
 /** Set the current limit for a specific DAC channel in vout mode */
-int ad5460_set_channel_i_limit(struct ad5460_desc *, uint32_t,
-			       enum ad5460_i_limit);
+int ad5460_set_channel_i_limit(struct ad5460_desc *desc, uint32_t ch,
+			       enum ad5460_i_limit i_limit);
 
 /** Set and load a code for the DAC on a specific channel */
 int ad5460_set_channel_dac_code(struct ad5460_desc *, uint32_t, uint16_t);
 
 /** Set which diagnostic value to be loaded in the DIAG_RESULT register */
-int ad5460_set_diag(struct ad5460_desc *, uint32_t,
-		    enum ad5460_diag_mode);
+int ad5460_set_diag(struct ad5460_desc *desc, uint32_t ch,
+		    enum ad5460_diag_mode diag_code);
 
 /** Get the GPIO value for a specific channel */
 int ad5460_gpio_get(struct ad5460_desc *, uint32_t, uint8_t *);
 
 /** Set the GPIO operation mode */
-int ad5460_set_gpio_config(struct ad5460_desc *, uint32_t,
-			   enum ad5460_gpio_select);
+int ad5460_set_gpio_config(struct ad5460_desc *desc, uint32_t ch,
+			   enum ad5460_gpio_select config);
 
 /** Set the logic value of a GPO pin */
 int ad5460_gpio_set(struct ad5460_desc *, uint32_t, uint8_t);
@@ -375,9 +375,9 @@ int ad5460_get_live(struct ad5460_desc *,
 		    union ad5460_live_status *);
 
 /** Configure and enable slew rate control for a DAC on a specific channel */
-int ad5460_dac_slew_enable(struct ad5460_desc *, uint32_t,
-			   enum ad5460_slew_lin_step,
-			   enum ad5460_lin_rate);
+int ad5460_dac_slew_enable(struct ad5460_desc *desc, uint32_t ch,
+			   enum ad5460_slew_lin_step step,
+			   enum ad5460_lin_rate rate);
 
 /** Disable the slew rate control */
 int ad5460_dac_slew_disable(struct ad5460_desc *, uint32_t);

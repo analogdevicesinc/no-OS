@@ -342,7 +342,7 @@ int adis_initial_startup(struct adis_dev *adis);
 int adis_read_reg(struct adis_dev *adis,  uint32_t reg, uint32_t *val,
 		  uint32_t size);
 /*! Write N bytes to register. */
-int adis_write_reg(struct adis_dev *adis, uint32_t reg, uint32_t value,
+int adis_write_reg(struct adis_dev *adis, uint32_t reg, uint32_t val,
 		   uint32_t size);
 /*! Update the desired bits of reg in accordance with mask and val. */
 int adis_update_bits_base(struct adis_dev *adis, uint32_t reg,
@@ -773,9 +773,9 @@ int adis_read_burst_sel(struct adis_dev *adis, uint32_t *burst_sel);
 /*! Miscellaneous control: write burst selection encoded value. */
 int adis_write_burst_sel(struct adis_dev *adis, uint32_t burst_sel);
 /*! Miscellaneous control: read burst32 enable bit value. */
-int adis_read_burst32(struct adis_dev *adis, uint32_t *burst_size);
+int adis_read_burst32(struct adis_dev *adis, uint32_t *burst32);
 /*! Miscellaneous control: write burst32 enable bit value. */
-int adis_write_burst32(struct adis_dev *adis, uint32_t burst_size);
+int adis_write_burst32(struct adis_dev *adis, uint32_t burst32);
 /*! Miscellaneous control: read timestamp32 enable bit value. */
 int adis_read_timestamp32(struct adis_dev *adis, uint32_t *timestamp32);
 /*! Miscellaneous control: write timestamp32 enable bit value. */

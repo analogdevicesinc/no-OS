@@ -966,7 +966,7 @@ int adf4382_get_sw_sync(struct adf4382_dev *dev, bool *sw_sync);
 int adf4382_set_vco_cal_timeout(struct adf4382_dev *dev);
 
 /** ADF4382 Initialization */
-int adf4382_init(struct adf4382_dev **device,
+int adf4382_init(struct adf4382_dev **dev,
 		 struct adf4382_init_param *init_param);
 
 /** ADF4382 Remove */

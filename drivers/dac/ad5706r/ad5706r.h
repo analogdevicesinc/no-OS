@@ -603,12 +603,12 @@ int ad5706r_set_reference(struct ad5706r_dev *dev,
 
 /** Set output operating mode of a channel. */
 int ad5706r_set_operating_mode(struct ad5706r_dev *dev,
-			       enum ad5706r_channels chan_sel,
+			       enum ad5706r_channels ch,
 			       enum ad5706r_output_op_mode op_mode);
 
 /** Set out output range of a channel. */
 int ad5706r_set_ch_output_range(struct ad5706r_dev *dev,
-				enum ad5706r_channels chan_sel,
+				enum ad5706r_channels ch,
 				enum ad5706r_output_range range_sel);
 
 /** Set Function generator enable. */
@@ -616,7 +616,7 @@ int ad5706r_func_en(struct ad5706r_dev *dev, uint16_t en_mask);
 
 /** Set Function generator mode. */
 int ad5706r_func_mode_select(struct ad5706r_dev *dev,
-			     enum ad5706r_channels chan_sel,
+			     enum ad5706r_channels ch,
 			     enum ad5706r_function_mode func_mode_sel);
 
 /** Set period for dither function generator. */
@@ -638,7 +638,7 @@ int ad5706r_set_sync_async_ldac(struct ad5706r_dev *dev,
 
 /** Set ldac config for single channel. */
 int ad5706r_set_ldac_config(struct ad5706r_dev *dev,
-			    enum ad5706r_channels chn,
+			    enum ad5706r_channels ch,
 			    enum ad5706r_dac_mode dac_mode,
 			    struct ad5706r_ldac_settings *ldac_settings);
 
@@ -653,12 +653,12 @@ int ad5706r_set_multi_ldac_config(struct ad5706r_dev *dev,
 
 /** Set dac value on DAC input register A. */
 int ad5706r_set_dac_a_value(struct ad5706r_dev *dev,
-			    enum ad5706r_channels chn,
+			    enum ad5706r_channels ch,
 			    uint16_t dac_value);
 
 /** Set dac values on DAC input registers A and B. */
 int ad5706r_set_dac_b_value(struct ad5706r_dev *dev,
-			    enum ad5706r_channels chn,
+			    enum ad5706r_channels ch,
 			    uint16_t dac_value);
 
 /** Set dac value on Multi DAC input register A. */
@@ -678,7 +678,7 @@ int ad5706r_hw_ldac_trigger(struct ad5706r_dev *dev);
 
 /** Set LDAC/TGP/DCLK edge trigger. */
 int ad5706r_set_edge_trigger(struct ad5706r_dev *dev,
-			     enum ad5706r_channels chn,
+			     enum ad5706r_channels ch,
 			     enum ad5706r_ldac_edge_trig trig_edge);
 
 /** SW LDAC trigger. */

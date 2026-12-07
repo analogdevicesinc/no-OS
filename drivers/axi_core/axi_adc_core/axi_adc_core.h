@@ -183,7 +183,7 @@ int32_t axi_adc_delay_set(struct axi_adc *adc,
 			  uint32_t no_of_lanes,
 			  uint32_t delay);
 /** Calibrate Delay using specific PN sequence */
-int32_t axi_adc_delay_calibrate(struct axi_adc *core,
+int32_t axi_adc_delay_calibrate(struct axi_adc *adc,
 				uint32_t no_of_lanes,
 				enum axi_adc_pn_sel sel);
 /** Calibrate phase for specific AXI ADC channel */

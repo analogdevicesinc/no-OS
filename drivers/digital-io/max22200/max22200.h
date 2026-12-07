@@ -153,11 +153,12 @@ int max22200_set_trig_state(struct max22200_desc *, bool);
 int max22200_set_ch_state(struct max22200_desc *, uint32_t, bool);
 
 /** Set fault mask bits in the status register. */
-int max22200_fault_mask_set(struct max22200_desc *, enum max22200_fault_mask,
-			    bool);
+int max22200_fault_mask_set(struct max22200_desc *desc,
+			    enum max22200_fault_mask fault_mask, bool enabled);
 
 /** Set device frequency value. */
-int max22200_set_chop_freq(struct max22200_desc *, enum max22200_chopping_freq);
+int max22200_set_chop_freq(struct max22200_desc *desc,
+			   enum max22200_chopping_freq chopping_freq);
 
 /** Set channel HIT time and HIT current. */
 int max22200_set_ch_hit(struct max22200_desc *, uint32_t, uint8_t, uint8_t);
@@ -166,31 +167,33 @@ int max22200_set_ch_hit(struct max22200_desc *, uint32_t, uint8_t, uint8_t);
 int max22200_set_ch_hold(struct max22200_desc *, uint32_t, uint8_t);
 
 /** Set channel's scale to fullscale or half fullscale. */
-int max22200_set_ch_scale(struct max22200_desc *, uint32_t,
-			  enum max22200_scale);
+int max22200_set_ch_scale(struct max22200_desc *desc, uint32_t ch,
+			  enum max22200_scale scale);
 
 /** Set channel's trigger to be either SPI or external trigger. */
-int max22200_set_ch_trig(struct max22200_desc *, uint32_t, enum max22200_trig);
+int max22200_set_ch_trig(struct max22200_desc *desc, uint32_t ch,
+			 enum max22200_trig trig);
 
 /** Set chanmel operation mode, high-side/low-side and drive. */
-int max22200_set_ch_mode(struct max22200_desc *, uint32_t,
-			 enum max22200_ch_drive, enum max22200_ch_side,
-			 enum max22200_ch_op_mode);
+int max22200_set_ch_mode(struct max22200_desc *desc, uint32_t ch,
+			 enum max22200_ch_drive ch_drive,
+			 enum max22200_ch_side ch_side,
+			 enum max22200_ch_op_mode ch_op_mode);
 
 /** Set channel's frequency. */
-int max22200_set_ch_freq(struct max22200_desc *, uint32_t,
-			 enum max22200_ch_freq);
+int max22200_set_ch_freq(struct max22200_desc *desc, uint32_t ch,
+			 enum max22200_ch_freq ch_freq);
 
 /** Set channel's enables for different checks, detection and functions. */
-int max22200_set_ch_enable(struct max22200_desc *, uint32_t,
-			   enum max22200_ch_enable, bool);
+int max22200_set_ch_enable(struct max22200_desc *desc, uint32_t ch,
+			   enum max22200_ch_enable ch_enable, bool enabled);
 
 /** Set configuration DPM. */
 int max22200_set_cfg_dpm(struct max22200_desc *, uint8_t, uint8_t);
 
 /** Fault mask bit get function */
-int max22200_fault_mask_get(struct max22200_desc *, enum max22200_fault_mask,
-			    bool *);
+int max22200_fault_mask_get(struct max22200_desc *desc,
+			    enum max22200_fault_mask fault_mask, bool *enabled);
 
 /** Get the state of a specific channel. */
 int max22200_get_ch_state(struct max22200_desc *, uint32_t, bool *);
@@ -223,8 +226,8 @@ int max22200_get_ch_freq(struct max22200_desc *, uint32_t,
 			 enum max22200_ch_freq *);
 
 /** Read channel's enable bits state. */
-int max22200_get_ch_enable(struct max22200_desc *, uint32_t,
-			   enum max22200_ch_enable, bool *);
+int max22200_get_ch_enable(struct max22200_desc *desc, uint32_t ch,
+			   enum max22200_ch_enable ch_enable, bool *enabled);
 
 /** Read configuration for the detection of the plunger movement of the
     device. */
