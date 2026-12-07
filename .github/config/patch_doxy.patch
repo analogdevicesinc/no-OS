@@ -1,15 +1,15 @@
-281,286d280
+317,320d316
 <      warn_doc_error(context.memberDef->getDefFileName(),
 <                     context.memberDef->getDefLine(),
-<                     "%s",
-<                     qPrint("return value '" + name + "' of " +
-<                     QCString(context.memberDef->qualifiedName()) +
-<                     " has multiple documentation sections"));
-332,338d325
+<                     "return value '{}' of {} has multiple documentation sections",
+<                     name, context.memberDef->qualifiedName());
+375,378d370
 <             warn_doc_error(context.memberDef->docFile(),
 <                            context.memberDef->docLine(),
-<                            "%s",
-<                            qPrint("argument '" + aName +
-<                            "' from the argument list of " +
-<                            QCString(context.memberDef->qualifiedName()) +
-<                            " has multiple @param documentation sections"));
+<                            "argument {} from the argument list of {} has multiple @param documentation sections",
+<                            aName, context.memberDef->qualifiedName());
+406,409d397
+<         warn_doc_error(context.memberDef->docFile(),
+<                        context.memberDef->docLine(),
+<                        "too many @param commands for function {}. Found {} while function has {} parameter{}",
+<                        context.memberDef->qualifiedName(), context.paramPosition-1, context.numParameters, context.numParameters!=1?"s":"");
