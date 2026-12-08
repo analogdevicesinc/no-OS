@@ -66,6 +66,7 @@ Contents
    drivers_doc
    projects_doc
    build_guide
+   tools/index
    cmake_cheatsheet
    configuration_guide
    contributing

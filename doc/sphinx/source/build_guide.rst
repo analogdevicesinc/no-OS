@@ -32,6 +32,18 @@ Common Prerequisites
 
 The following tools are required by all CMake-based platform builds.
 
+**Python 3.9 or newer** with ``click``. The build utility
+(``tools/scripts/no_os_build.py``, or the ``no-os`` command) is described in
+:doc:`tools/index`. To install its requirements, see :doc:`tools/install`:
+
+    .. code-block:: bash
+
+        # any OS, in a virtual environment
+        $ python3 -m venv ~/.venvs/no-os && ~/.venvs/no-os/bin/pip install -e tools/scripts
+
+        # Debian/Ubuntu system Python
+        $ sudo apt install python3-click
+
 **CMake 3.27 or newer** (presets v7 are used):
 
     .. code-block:: bash

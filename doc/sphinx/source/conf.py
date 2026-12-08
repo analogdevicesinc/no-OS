@@ -16,6 +16,9 @@
 import os
 import sys
 sys.path.insert(0, os.path.abspath(os.path.join('..', 'ext')))
+# no_os_tools (tools/scripts) for the sphinx-click CLI reference.
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__),
+                                                '..', '..', '..', 'tools', 'scripts')))
 
 
 # -- Project information -----------------------------------------------------
@@ -33,7 +36,8 @@ author = 'Analog Devices, Inc.'
 # ones.
 extensions = [
     "adi_doctools",
-    "ext_no_os"
+    "ext_no_os",
+    "sphinx_click",
 ]
 
 # Add any paths that contain templates here, relative to this directory.

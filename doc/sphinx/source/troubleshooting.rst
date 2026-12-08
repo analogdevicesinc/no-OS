@@ -47,11 +47,12 @@ The build utility complains it cannot find the repo root
 as ``python tools/scripts/no_os_build.py ...`` from the repo root, exactly as in
 :doc:`getting_started`.
 
-``kconfiglib`` / ``pylink`` not installed
------------------------------------------
+``click`` / ``kconfiglib`` / ``pylink`` not installed
+-----------------------------------------------------
 
-**Symptom:** a ``ModuleNotFoundError`` for ``kconfiglib`` (during configure) or
-``pylink`` (during a J-Link flash).
+**Symptom:** ``the 'click' Python package is required but is not installed``
+when starting ``no_os_build.py``, or a missing ``kconfiglib`` (during
+configure) or ``pylink`` (during a J-Link flash).
 
 **Cause:** the build utility's Python dependencies are not installed.
 
@@ -62,6 +63,9 @@ as ``python tools/scripts/no_os_build.py ...`` from the repo root, exactly as in
    pip install -r tools/scripts/requirements.txt
 
 On Windows this also pulls in ``windows-curses`` (needed by ``menuconfig``).
+If ``pip`` reports ``externally-managed-environment``, use a virtual
+environment, pipx or your distribution's packages instead, as described in
+:doc:`tools/install`.
 
 Build
 =====
