@@ -24,12 +24,18 @@ sources and headers::
 
 For scripts and other ``#``-comment files (Python, shell, YAML, ...),
 place the SPDX tag first and the copyright line directly below it,
-immediately after the shebang line (if any). Keep the file's original
-copyright year or year range::
+immediately after the shebang line (if any)::
 
     #!/usr/bin/env python3
     # SPDX-License-Identifier: BSD-3-Clause
     # Copyright (c) 2026 Analog Devices, Inc.
+
+New files carry the current year. When a file is modified in a later
+year than its copyright year, keep the original year as the start and
+extend the end of the range to the year of the change, e.g. a file added
+in 2020 and last modified in 2023 carries ``Copyright (c) 2020-2023``.
+Only Analog Devices' copyright lines are updated this way; third-party
+copyright notices are kept as they are.
 
 The SPDX tag is authoritative for that file, and is required for new
 no-OS code because it is precise and machine parsable. Analog Devices'
