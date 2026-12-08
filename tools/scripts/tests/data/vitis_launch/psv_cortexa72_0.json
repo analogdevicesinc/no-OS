@@ -1,0 +1,53 @@
+{
+	"version": "0.2.0",
+	"configurations": [
+		{
+			"type": "tcf-debug",
+			"request": "launch",
+			"name": "p_app_hw_1",
+			"debugType": "baremetal-versal",
+			"xsaPath": "${workspaceFolder}/system_top.xsa",
+			"attachToRunningTargetOptions": {
+				"targetSetupMode": "standalone",
+				"executeScript": true,
+				"scriptPath": ""
+			},
+			"autoAttachProcessChildren": false,
+			"target": {
+				"targetConnectionId": "Local",
+				"peersIniPath": ".peers.ini",
+				"context": "Versal"
+			},
+			"pathMap": [],
+			"targetSetup": {
+				"resetSystem": true,
+				"programDevice": true,
+				"partialBitstream": false,
+				"skipRevisionCheck": false,
+				"device": {
+					"plDevice": "Auto Detect",
+					"psDevice": "Auto Detect"
+				},
+				"pdiFile": "${workspaceFolder}/_ide/system_top/system_top.pdi",
+				"supportsSegPdi": false,
+				"zuTraceOptions": {
+					"isSelected": false,
+					"scratchAddress": "0xfffc0000",
+					"scratchSize": "0x40000",
+					"traceOutputPath": ""
+				},
+				"downloadElf": [
+					{
+						"core": "psv_cortexa72_0",
+						"resetProcessor": true,
+						"elfFile": "${workspaceFolder}/build/p.elf",
+						"stopAtEntry": false,
+						"isSelfRelocatingApp": false,
+						"relativeAddress": ""
+					}
+				]
+			},
+			"internalConsoleOptions": "openOnSessionStart"
+		}
+	]
+}
