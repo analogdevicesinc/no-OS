@@ -110,6 +110,7 @@ jobs:
           cloudsmith download ${{ secrets.DEPENDENCIES_REPO }} D2XX1.4.35.dmg
           cloudsmith download ${{ secrets.DEPENDENCIES_REPO }} D2XX_MPSSE_1.0.7_MacOS.dmg
 
+          python3 -m pip install -r tools/scripts/requirements.txt
           python3 tools/scripts/config_ftd2xx.py \
             --local-mpsse D2XX_MPSSE_1.0.7_MacOS.dmg \
             --local-d2xx D2XX1.4.35.dmg

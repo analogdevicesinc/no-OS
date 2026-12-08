@@ -1,5 +1,6 @@
 .metadata
 .no_os_venv
+.no_os_ci_venv
 .cubeide
 no-os.code-workspace
 SDK.log
@@ -73,3 +74,5 @@ local_variables.mk
 *generated*
 .cache
 _ide_tmp
+*.egg-info/
+.pytest_cache/
