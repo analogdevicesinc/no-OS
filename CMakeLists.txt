@@ -370,7 +370,7 @@ add_custom_command(
     --build_dir ${CMAKE_CURRENT_BINARY_DIR}/build
     --update
 
-    DEPENDS ${CONFIG_FILE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/scripts/generate_config.py ${ALL_KCONFIG_FILES} $<$<BOOL:${PROJECT_DEFCONFIG}>:${PROJECT_DEFCONFIG_PATH}>
+    DEPENDS ${CONFIG_FILE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/scripts/generate_config.py ${CMAKE_CURRENT_SOURCE_DIR}/tools/scripts/no_os_tools/kconfig.py ${ALL_KCONFIG_FILES} $<$<BOOL:${PROJECT_DEFCONFIG}>:${PROJECT_DEFCONFIG_PATH}>
     COMMENT "Generating CMake config variables and C header from config"
 )
 

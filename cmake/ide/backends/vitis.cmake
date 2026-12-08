@@ -55,8 +55,15 @@ function(ide_vitis_configure PROJECT_TARGET)
     # The ELF the launch config downloads (built as <t>.elf under build/).
     set(_elf "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${PROJECT_TARGET}.elf")
 
+    # The generator is part of the no_os_tools package (needs click): prefer
+    # the no-OS venv, which CMake keeps in sync with requirements.txt.
+    if(DEFINED VENV_PYTHON_EXE AND EXISTS "${VENV_PYTHON_EXE}")
+        set(_launch_python "${VENV_PYTHON_EXE}")
+    else()
+        set(_launch_python "${Python3_EXECUTABLE}")
+    endif()
     execute_process(
-        COMMAND ${Python3_EXECUTABLE}
+        COMMAND ${_launch_python}
                 "${NO_OS_DIR}/tools/scripts/platform/xilinx/generate_vitis_launch.py"
                 --arch "${XILINX_ARCH}"
                 --project-name "${PROJECT_TARGET}"
