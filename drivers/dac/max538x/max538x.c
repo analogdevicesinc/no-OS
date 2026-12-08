@@ -3,7 +3,7 @@
  *   @brief  Implementation of max538x Family Driver.
  *   @author JSanbuen (jose.sanbuenaventura@analog.com)
 ********************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

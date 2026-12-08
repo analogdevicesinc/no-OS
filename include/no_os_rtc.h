@@ -3,7 +3,7 @@
  *   @brief  Header of the RTC interface
  *   @author Andrei Drimbarean (andrei.drimbarean@analog.com)
 ********************************************************************************
- * Copyright (c) 2020 Analog Devices, Inc.
+ * Copyright (c) 2020-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

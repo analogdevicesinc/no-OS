@@ -3,7 +3,7 @@
 * @brief Parameters definition for AD7606X-FMC.
 * @author Alexandru Ardelean (aardelean@baylibre.com)
 ********************************************************************************
-* Copyright (c) 2024 Analog Devices, Inc.
+* Copyright (c) 2024-2026 Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

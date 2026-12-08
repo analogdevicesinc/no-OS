@@ -3,7 +3,7 @@
  *   @brief  Definition of maxim platform data used by ltc2378 project.
  *   @author Cherrence Sarip (cherrence.sarip@analog.com)
  ********************************************************************************
- * Copyright (c) 2025 Analog Devices, Inc.
+ * Copyright (c) 2025-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *******************************************************************************/

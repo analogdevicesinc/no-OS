@@ -3,7 +3,7 @@
  *   @brief  Implementation of ad7091r5 Driver.
  *   @author Cristian Pop (cristian.pop@analog.com)
 ********************************************************************************
- * Copyright (c) 2020 Analog Devices, Inc.
+ * Copyright (c) 2020-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

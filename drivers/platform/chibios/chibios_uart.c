@@ -3,7 +3,7 @@
  *   @brief  Source file of UART driver for chibios
  *   @author Robert Budai (robert.budai@analog.com)
 ********************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

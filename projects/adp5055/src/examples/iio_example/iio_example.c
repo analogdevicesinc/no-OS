@@ -3,7 +3,7 @@
  *   @brief  IIO example source file for adp5055 project.
  *   @author Angelo Catapang (Angelo.Catapang@analog.com)
 ********************************************************************************
- * Copyright (c) 2025 Analog Devices, Inc.
+ * Copyright (c) 2025-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

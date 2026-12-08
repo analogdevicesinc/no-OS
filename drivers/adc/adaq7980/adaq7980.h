@@ -3,7 +3,7 @@
  * @brief Header file for adaq7980 Driver.
  * @author ADI
  ********************************************************************************
- * Copyright (c) 2017 Analog Devices, Inc.
+ * Copyright (c) 2017-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *******************************************************************************/

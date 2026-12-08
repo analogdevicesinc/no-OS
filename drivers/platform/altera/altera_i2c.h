@@ -2,7 +2,7 @@
  *   @file   altera/altera_i2c.h
  *   @author Antoniu Miclaus (antoniu.miclaus@analog.com)
 ********************************************************************************
- * Copyright (c) 2019 Analog Devices, Inc.
+ * Copyright (c) 2019-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -2,7 +2,7 @@
 /*
  * ADRV9025 RF Transceiver
  *
- * Copyright (c) 2020-2023 Analog Devices, Inc.
+ * Copyright (c) 2020-2026 Analog Devices, Inc.
  */
 
 #include "no_os_print_log.h"

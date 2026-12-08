@@ -3,7 +3,7 @@
 * @brief Definitions of initialization parameters common for all project variants
 * @author Alexandru Ardelean (aardelean@baylibre.com)
 ********************************************************************************
-* Copyright (c) 2024 Analog Devices, Inc.
+* Copyright (c) 2024-2026 Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -4,7 +4,7 @@
  *   @author Ciprian Regus (ciprian.regus@analog.com)
  *   @author Robert Budai (robert.budai@analog.com)
 ********************************************************************************
- * Copyright (c) 2022 Analog Devices, Inc.
+ * Copyright (c) 2022-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

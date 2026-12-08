@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by ad7091r8-sdz example.
  *   @author Marcelo Schmitt (marcelo.schmitt@analog.com)
 ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

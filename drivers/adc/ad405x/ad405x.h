@@ -5,7 +5,7 @@
  *   @author Ribhu Das Purkayastha (ribhu.daspurkayastha@analog.com)
  *   @author Jorge Marques (jorge.marques@analog.com)
 ********************************************************************************
- * Copyright (c) 2024-2025 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

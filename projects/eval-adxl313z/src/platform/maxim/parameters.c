@@ -3,7 +3,7 @@
  *   @brief  Definition of Maxim platform data used by eval-adxl313z project.
  *   @author GMois (george.mois@analog.com)
 ********************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  Implementation of LTC3220 Driver
  *   @author Jan Carlo Roleda (Jancarlo.roleda@analog.com)
 ********************************************************************************
- * Copyright (c) 2025 Analog Devices, Inc.
+ * Copyright (c) 2025-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

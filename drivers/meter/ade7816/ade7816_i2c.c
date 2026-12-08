@@ -3,7 +3,7 @@
  *   @brief  Source file of ADE7816 I2C Driver.
  *   @author Radu Sabau (radu.sabau@analog.com)
 ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  ******************************************************************************/

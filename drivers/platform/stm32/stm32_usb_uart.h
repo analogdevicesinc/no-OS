@@ -3,7 +3,7 @@
  *   @brief  UART over USB driver for stm32 as a no_os_uart implementation.
  *   @author Darius Berghe (darius.berghe@analog.com)
 ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -2,7 +2,7 @@
 /**
  * The JESD204 framework - finite state machine logic
  *
- * Copyright (c) 2022 Analog Devices, Inc.
+ * Copyright (c) 2022-2026 Analog Devices, Inc.
  */
 
 #include "no_os_error.h"

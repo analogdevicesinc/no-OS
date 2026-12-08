@@ -3,7 +3,7 @@
  *   @brief  Implementation of iio_adis1650x.c
  *   @author RBolboac (ramona.bolboaca@analog.com)
  *******************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  ******************************************************************************/

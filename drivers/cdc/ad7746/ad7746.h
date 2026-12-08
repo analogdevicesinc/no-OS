@@ -4,7 +4,7 @@
  *   @author Dragos Bogdan (dragos.bogdan@analog.com)
  *   @author Darius Berghe (darius.berghe@analog.com)
 ********************************************************************************
- * Copyright (c) 2021 Analog Devices, Inc.
+ * Copyright (c) 2021-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  ADRV9009 initialization and control routines.
  *   @author George Mois (george.mois@analog.com)
 ********************************************************************************
- * Copyright (c) 2019 Analog Devices, Inc.
+ * Copyright (c) 2019-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -2,7 +2,7 @@
  *   @file   ad51xx_cmd.h
  *   @brief  Header file for the AD51xx digital potentiometer drivers commands.
 ********************************************************************************
-Copyright (c) 2025 Analog Devices, Inc.
+Copyright (c) 2025-2026 Analog Devices, Inc.
 
 SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

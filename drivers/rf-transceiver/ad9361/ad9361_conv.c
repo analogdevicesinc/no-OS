@@ -3,7 +3,7 @@
  *   @file   ad9361_conv.c
  *   @brief  Implementation of AD9361 Conv Driver.
 ********************************************************************************
- * Copyright (c) 2014-2015 Analog Devices, Inc.
+ * Copyright (c) 2014-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

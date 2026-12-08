@@ -3,7 +3,7 @@
  *   @brief  Header file for M24512 EEPROM driver
  *   @author robert.budai@analog.com
 ********************************************************************************
- * Copyright (c) 2025 Analog Devices, Inc.
+ * Copyright (c) 2025-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

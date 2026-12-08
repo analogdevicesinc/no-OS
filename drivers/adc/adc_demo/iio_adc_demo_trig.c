@@ -3,7 +3,7 @@
  *   @brief  Implementation of iio_adc_demo_trig.c
  *   @author RBolboac (ramona.bolboaca@analog.com)
 ********************************************************************************
- * Copyright (c) 2022 Analog Devices, Inc.
+ * Copyright (c) 2022-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

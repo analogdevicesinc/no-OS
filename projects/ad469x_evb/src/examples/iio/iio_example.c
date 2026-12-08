@@ -3,7 +3,7 @@
  *   @brief  Implementation of IIO example for ad469x_evb project.
  *   @author Axel Haslam (ahaslam@baylibre.com)
 ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

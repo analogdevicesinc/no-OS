@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by ADE7953 example project
  *   @author REtz (radu.etz@analog.com)
 ********************************************************************************
- * Copyright (c) 2025 Analog Devices, Inc.
+ * Copyright (c) 2025-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

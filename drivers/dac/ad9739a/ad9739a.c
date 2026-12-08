@@ -4,7 +4,7 @@
  *   @author 1 Bancisor Mihai
  *   @author 2 Grozav Andrei
 ********************************************************************************
- * Copyright (c) 2012-2015 Analog Devices, Inc.
+ * Copyright (c) 2012-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *

@@ -2,7 +2,7 @@
  *   @file   ad5259.h
  *   @brief  Header file for the ad5259 digital potentiometer drivers
 ********************************************************************************
-Copyright (c) 2025 Analog Devices, Inc.
+Copyright (c) 2025-2026 Analog Devices, Inc.
 
 SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

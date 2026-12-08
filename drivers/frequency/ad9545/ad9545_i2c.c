@@ -3,7 +3,7 @@
  *   @brief  Implementation of ad9545 I2C Driver.
  *   @author Jonathan (Jonathan.Santos@analog.com)
 ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by eval-adis1646x examples.
  *   @author RBolboac (ramona.gradinariu@analog.com)
 ********************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

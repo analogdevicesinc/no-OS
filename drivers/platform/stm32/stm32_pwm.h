@@ -2,7 +2,7 @@
  *   @file   stm32/stm32_pwm.h
  *   @brief  Header file for stm32 pwm specifics.
 ********************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

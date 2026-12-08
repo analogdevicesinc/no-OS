@@ -3,7 +3,7 @@
  *   @brief  Main file for Maxim platform of ltc7841 project.
  *   @author Marvin Cabuenas (marvinneil.cabuenas@analog.com)
 ********************************************************************************
- * Copyright (c) 2025 Analog Devices, Inc.
+ * Copyright (c) 2025-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

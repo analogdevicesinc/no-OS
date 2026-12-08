@@ -3,7 +3,7 @@
  *   @brief  Header file of IIO ADT7420 Driver.
  *   @author RNechita (ramona.nechita@analog.com)
 ********************************************************************************
- * Copyright (c) 2022 Analog Devices, Inc.
+ * Copyright (c) 2022-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

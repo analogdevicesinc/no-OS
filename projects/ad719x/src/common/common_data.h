@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by ad719x examples.
  *   @author Andrei Porumb (andrei.porumb@analog.com)
 ********************************************************************************
- * Copyright (c) 2022 Analog Devices, Inc.
+ * Copyright (c) 2022-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

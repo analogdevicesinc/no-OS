@@ -2,7 +2,7 @@
 * @file   iio_ad7616.c
 * @brief  Implementation of AD7616 IIO interface
 ********************************************************************************
-* Copyright (c) 2024 Analog Devices, Inc.
+* Copyright (c) 2024-2026 Analog Devices, Inc.
 * Copyright (c) 2024 BayLibre, SAS.
 * All rights reserved.
 *

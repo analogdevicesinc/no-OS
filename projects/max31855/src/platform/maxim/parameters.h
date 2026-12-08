@@ -2,7 +2,7 @@
  *   @brief  Definitions specific to Maxim platform used by max31855 project.
  *   @author Ciprian Regus (ciprian.regus@analog.com)
  ********************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *******************************************************************************/

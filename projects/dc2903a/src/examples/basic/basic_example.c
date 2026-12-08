@@ -3,7 +3,7 @@
  *   @brief  Implementation of basic example for DC2903A project.
  *   @author JSanBuenaventura (jose.sanbuenaventura@analog.com)
 ********************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

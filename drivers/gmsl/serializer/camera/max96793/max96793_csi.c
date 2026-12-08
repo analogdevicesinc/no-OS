@@ -3,7 +3,7 @@
  *   @brief  CSI Driver Implementation of MAX96793 Serializer.
  *   @author Automotive Software and Systems team, Bangalore, India
 ********************************************************************************
- * Copyright (c) 2025 Analog Devices, Inc.
+ * Copyright (c) 2025-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 ******************************************************************************/

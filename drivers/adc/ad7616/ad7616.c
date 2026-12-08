@@ -5,7 +5,7 @@
  *   @author Antoniu Miclaus (antoniu.miclaus@analog.com)
  *   @author Esteban Blanc (eblanc@baylibre.com)
 ********************************************************************************
- * Copyright (c) 2020 Analog Devices, Inc.
+ * Copyright (c) 2020-2026 Analog Devices, Inc.
  * Copyright 2023(c) BayLibre, SAS.
  *
  * SPDX-License-Identifier: BSD-3-Clause

@@ -2,7 +2,7 @@
  *   @file   ad4858.c
  *   @brief  Source file for the ad4858 drivers
 ********************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/
 #include <stdio.h>

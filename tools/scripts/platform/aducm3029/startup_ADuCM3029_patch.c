@@ -5,7 +5,7 @@
  *
  */
 /* Copyright (c) 2011 - 2014 ARM LIMITED
-   Portions Copyright (c) 2016-2018 Analog Devices, Inc.
+   Portions Copyright (c) 2016-2026 Analog Devices, Inc.
 
    All rights reserved.
    SPDX-License-Identifier: BSD-3-Clause

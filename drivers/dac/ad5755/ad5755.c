@@ -3,7 +3,7 @@
  *   @brief  Implementation of AD5755 Driver.
  *   @author Istvan Csomortani (istvan.csomortani@analog.com)
 ********************************************************************************
- * Copyright (c) 2012 Analog Devices, Inc.
+ * Copyright (c) 2012-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

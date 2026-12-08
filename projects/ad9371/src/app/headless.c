@@ -2,7 +2,7 @@
  *   @file   ad9371/src/app/headless.c
  *   @brief  Implementation of Main Function.
 ********************************************************************************
- * Copyright (c) 2017 Analog Devices, Inc.
+ * Copyright (c) 2017-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  Implementation of AD7768-1 Driver.
  *   @author SPopa (stefan.popa@analog.com)
 ********************************************************************************
- * Copyright (c) 2017 Analog Devices, Inc.
+ * Copyright (c) 2017-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

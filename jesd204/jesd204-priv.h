@@ -2,7 +2,7 @@
 /**
  * The JESD204 framework
  *
- * Copyright (c) 2022 Analog Devices, Inc.
+ * Copyright (c) 2022-2026 Analog Devices, Inc.
  */
 
 #ifndef JESD204_PRIV_H_

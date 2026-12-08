@@ -2,7 +2,7 @@
  *   @file   aducm3029_pwm.h
  *   @brief  Header file for aducm3029 pwm specifics.
 ********************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/
