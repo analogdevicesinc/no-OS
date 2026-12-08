@@ -1,0 +1,61 @@
+name: Python tools tests
+
+on:
+  pull_request:
+    branches:
+      - main
+      - next_stable
+      - 'release/*'
+      - '20*'
+    paths:
+      - 'tools/scripts/**'
+      - '.github/workflows/tools-python.yaml'
+  push:
+    branches:
+      - main
+      - next_stable
+      - 'release/*'
+      - '20*'
+    paths:
+      - 'tools/scripts/**'
+      - '.github/workflows/tools-python.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    name: pytest (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.9', '3.13']
+        # setup-python has no 3.9 build for ubuntu-latest (26.04); test the
+        # requires-python floor on 24.04 instead.
+        exclude:
+          - os: ubuntu-latest
+            python: '3.9'
+        include:
+          - os: ubuntu-24.04
+            python: '3.9'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          submodules: false
+      - name: Setup python3
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install no-os-tools
+        working-directory: tools/scripts
+        run: python -m pip install -e ".[test,jlink]"
+      - name: Run tests
+        working-directory: tools/scripts
+        run: python -m pytest -v
+      - name: Smoke-test the console script
+        run: |
+          no-os --version
+          no-os list --board max32690evkit
