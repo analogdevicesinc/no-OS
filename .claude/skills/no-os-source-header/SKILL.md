@@ -38,9 +38,10 @@ Determine from the repo where possible; ask only for what you cannot infer:
 3. **Author name and ADI email** — for the `@author` line. Use the committer's
    git `user.name`/`user.email` if the user does not specify. One `@author`
    line per author; add more lines for multiple authors.
-4. **Copyright year** — the current year for a brand-new file. Use a range
-   (e.g. `2024~2026`) only when editing a file that already had an earlier
-   year.
+4. **Copyright year** — the current year for a brand-new file. When editing
+   a file whose copyright year (or range end) is earlier than the current
+   year, extend it to `<first>-<current>` (e.g. `2020` -> `2020-2026`,
+   `2020-2023` -> `2020-2026`). Only touch the Analog Devices line.
 
 ## How to write it
 
