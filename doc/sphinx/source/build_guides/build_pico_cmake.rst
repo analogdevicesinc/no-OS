@@ -40,8 +40,10 @@ Prerequisites
 
 - **Python 3**. The build creates a private virtual environment under
   ``.no_os_venv`` on first configure and installs the dependencies listed in
-  ``tools/scripts/requirements.txt`` (``kconfiglib``, ``pylink-square`` and,
-  on Windows, ``windows-curses``).
+  ``tools/scripts/requirements.txt`` (``click``, ``kconfiglib``,
+  ``pylink-square`` and, on Windows, ``windows-curses``). The
+  Python that starts the build needs ``click`` as well; see
+  :doc:`/tools/install`.
 
 - **ARM cross toolchain** (``arm-none-eabi-gcc``) on ``PATH``. The Pico SDK is
   vendored in-tree; no vendor toolchain installer is used.

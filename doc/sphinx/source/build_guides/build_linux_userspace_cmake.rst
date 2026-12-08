@@ -47,7 +47,9 @@ Prerequisites
 
 - **Python 3**. The build creates a private virtual environment under
   ``.no_os_venv`` on first configure and installs the dependencies listed
-  in ``tools/scripts/requirements.txt`` (``kconfiglib`` and friends).
+  in ``tools/scripts/requirements.txt`` (``click``, ``kconfiglib`` and
+  friends). The Python that starts the build needs ``click`` as well; see
+  :doc:`/tools/install`.
 
 Install Linux-specific prerequisites in one step on Debian/Ubuntu:
 

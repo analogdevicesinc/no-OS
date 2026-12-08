@@ -294,7 +294,7 @@ Source tree map
    ├── jesd204/            JESD204 link layer
    ├── projects/           example applications (project + variants + boards)
    ├── util/               shared utilities (buffers, CRC, lists, ...)
-   ├── tools/scripts/      build utility (no_os_build.py) and helpers
+   ├── tools/scripts/      build tools (no_os_tools package, no-os CLI, scripts)
    └── doc/                this documentation
 
 Where to go next

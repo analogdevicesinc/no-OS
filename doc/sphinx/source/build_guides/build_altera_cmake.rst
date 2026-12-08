@@ -38,8 +38,9 @@ Prerequisites
 - **Ninja** (the presets use the Ninja generator).
 - **Python 3**. The build creates a private virtual environment under
   ``.no_os_venv`` on first configure and installs the dependencies listed in
-  ``tools/scripts/requirements.txt`` (``kconfiglib``, ``pylink-square`` and,
-  on Windows, ``windows-curses``).
+  ``tools/scripts/requirements.txt`` (``click``, ``kconfiglib``,
+  ``pylink-square`` and, on Windows, ``windows-curses``). The Python that
+  starts the build needs ``click`` as well; see :doc:`/tools/install`.
 - A **Nios V GCC cross toolchain**. Unlike the Maxim/STM32/Pico platforms,
   the C, C++ and ASM compilers must each be supplied as a full path —
   ``CMAKE_C_COMPILER``, ``CMAKE_CXX_COMPILER`` and ``CMAKE_ASM_COMPILER``

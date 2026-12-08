@@ -26,6 +26,16 @@ Run:
 
     $ source /path/to/xilinx/2026.1/Vitis/settings64.sh
 
+Python
+^^^^^^
+
+The build utility (``tools/scripts/no_os_build.py``) needs Python 3.9 or newer
+with ``click`` in the Python that starts the build; CMake installs the rest of
+``tools/scripts/requirements.txt`` into its own ``.no_os_venv``. See
+:doc:`/tools/install`. If ``python`` resolves to an interpreter without
+``click`` after sourcing ``settings64.sh``, run the script with the Python you
+installed ``click`` into, or use the ``no-os`` command.
+
 .. _xilinx-host-libraries:
 
 Host libraries
@@ -217,6 +227,9 @@ Or alternatively, add the desired paths manually:
 .. code-block:: bash
 
     $ export PATH=/c/Xilinx/Vitis/2022.2/bin:/c/Xilinx/Vitis/2022.2/gnu/aarch64/nt/aarch64-none/bin/:$PATH
+
+The Python that starts the build needs ``click``, as on Linux (see
+:doc:`/tools/install`), for example ``py -m pip install click``.
 
 Building a project
 ------------------

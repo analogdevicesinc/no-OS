@@ -55,8 +55,10 @@ Prerequisites
   guide.
 - **Python 3**. The build creates a private virtual environment under
   ``.no_os_venv`` on first configure and installs the dependencies listed in
-  ``tools/scripts/requirements.txt`` (``kconfiglib``, ``pylink-square`` and,
-  on Windows, ``windows-curses``).
+  ``tools/scripts/requirements.txt`` (``click``, ``kconfiglib``,
+  ``pylink-square`` and, on Windows, ``windows-curses``). The
+  Python that starts the build needs ``click`` as well; see
+  :doc:`/tools/install`.
 - An **ARM cross toolchain** (``arm-none-eabi-gcc``). All Maxim presets use the
   vendor toolchain bundled with the Maxim SDK, so no separate toolchain install
   is required.
