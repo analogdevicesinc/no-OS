@@ -3,7 +3,7 @@
  * @brief Header file of AD9625 Driver.
  * @author DBogdan (dragos.bogdan@analog.com)
  *******************************************************************************
- * Copyright (c) 2014 Analog Devices, Inc.
+ * Copyright (c) 2014-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  ******************************************************************************/

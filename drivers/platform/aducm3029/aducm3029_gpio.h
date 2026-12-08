@@ -3,7 +3,7 @@
  *   @brief  Header containing no_os_gpio_platform_ops used by the GPIO driver.
  *   @author Andrei Porumb (andrei.porumb@analog.com)
 ********************************************************************************
- * Copyright (c) 2021 Analog Devices, Inc.
+ * Copyright (c) 2021-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

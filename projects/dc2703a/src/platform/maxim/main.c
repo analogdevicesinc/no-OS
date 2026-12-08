@@ -3,7 +3,7 @@
  *   @brief  Main file for Maxim platform of lt8491 project.
  *   @author John Erasmus Mari Geronimo (johnerasmusmari.geronimo@analog.com)
  ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *******************************************************************************/

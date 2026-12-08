@@ -3,7 +3,7 @@
  *   @brief  Self-tests interface file.
  *   @author GMois (george.mois@analog.com), REtz (radu.etz@analog.com)
 ********************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

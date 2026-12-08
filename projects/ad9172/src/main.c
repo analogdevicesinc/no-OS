@@ -3,7 +3,7 @@
  *   @brief  Implementation of Main Function.
  *   @author Cristian Pop (cristianpop@analog.com)
 ********************************************************************************
- * Copyright (c) 2019 Analog Devices, Inc.
+ * Copyright (c) 2019-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -2,7 +2,7 @@
 /*
  * ADRV904x
  *
- * Copyright (c) 2020-2023 Analog Devices, Inc.
+ * Copyright (c) 2020-2026 Analog Devices, Inc.
  */
 
 #ifndef ADRV904X_H_

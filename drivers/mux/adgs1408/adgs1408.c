@@ -3,7 +3,7 @@
  *   @brief  Implementation of ADGS1408 Driver.
  *   @author Mircea Caprioru (mircea.caprioru@analog.com)
 ********************************************************************************
- * Copyright (c) 2018 Analog Devices, Inc.
+ * Copyright (c) 2018-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

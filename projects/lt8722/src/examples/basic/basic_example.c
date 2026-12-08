@@ -3,7 +3,7 @@
  *   @brief  Basic example source file for lt8722 project.
  *   @author Ramon Cristopher Calam (ramoncristopher.calam@analog.com)
 ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

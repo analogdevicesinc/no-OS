@@ -4,7 +4,7 @@
 * @authors Dragos Bogdan (dragos.bogdan@analog.com)
 * @authors Andrei Grozav (andrei.grozav@analog.com)
 ********************************************************************************
-* Copyright (c) 2015 Analog Devices, Inc.
+* Copyright (c) 2015-2026 Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  Header file of GPIO IRQ interface for ADuCM3029 platform.
  *   @author Drimbarean Andrei (andrei.drimbarean@analog.com)
 ********************************************************************************
- * Copyright (c) 2022 Analog Devices, Inc.
+ * Copyright (c) 2022-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  Source file of LM75 Driver.
  *   @author Niel Acuna (niel.acuna@analog.com)
 ********************************************************************************
- * Copyright (c) 2025 Analog Devices, Inc.
+ * Copyright (c) 2025-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

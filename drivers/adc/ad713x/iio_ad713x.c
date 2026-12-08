@@ -3,7 +3,7 @@
  *   @brief  Implementation of iio_ad713x.c.
  *   @author Mihail Chindris (mihail.chindris@analog.com)
 ********************************************************************************
- * Copyright (c) 2021 Analog Devices, Inc.
+ * Copyright (c) 2021-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

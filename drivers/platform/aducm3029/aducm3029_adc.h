@@ -3,7 +3,7 @@
  *   @brief  Interface of aducm3029_adc.c
  *   @author Mihail Chindris (mihail.chindris@analog.com)
 ********************************************************************************
- * Copyright (c) 2020 Analog Devices, Inc.
+ * Copyright (c) 2020-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  Implementation of ADP5589 Driver.
  *   @author Mihai Bancisor (Mihai.Bancisor@analog.com)
 ********************************************************************************
- * Copyright (c) 2012 Analog Devices, Inc.
+ * Copyright (c) 2012-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

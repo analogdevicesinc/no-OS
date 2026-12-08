@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by max14914 example.
  *   @author Radu Sabau (radu.sabau@analog.com)
 ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

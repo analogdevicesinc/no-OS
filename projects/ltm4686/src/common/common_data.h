@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by ltm4686 examples.
  *   @author Cedric Justine Encarnacion (cedricjustine.encarnacion@analog.com)
 ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

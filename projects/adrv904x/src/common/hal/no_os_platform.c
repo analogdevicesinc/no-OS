@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 /**
-* Copyright (c) 2015-2023 Analog Devices, Inc.
+* Copyright (c) 2015-2026 Analog Devices, Inc.
 */
 
 #include "ADRV9040_RxGainTable.h"

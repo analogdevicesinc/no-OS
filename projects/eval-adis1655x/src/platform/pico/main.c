@@ -3,7 +3,7 @@
  *   @brief  Main file for pico platform of eval-adis1655x project.
  *   @author RBolboac (ramona.gradinariu@analog.com)
 ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

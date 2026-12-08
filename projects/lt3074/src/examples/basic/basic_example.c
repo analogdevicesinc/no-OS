@@ -3,7 +3,7 @@
 *   @brief  Basic example source file for lt3074 project.
 *   @author Cedric Justine Encarnacion (cedricjustine.encarnacion@analog.com)
 ********************************************************************************
-* Copyright (c) 2025 Analog Devices, Inc.
+* Copyright (c) 2025-2026 Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

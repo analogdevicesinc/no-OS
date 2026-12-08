@@ -2,7 +2,7 @@
 * @file   iio_ad738x.h
 * @brief  Header file for AD738X IIO interface
 ********************************************************************************
-* Copyright (c) 2024 Analog Devices, Inc.
+* Copyright (c) 2024-2026 Analog Devices, Inc.
 * Copyright (c) 2024 BayLibre, SAS.
 * All rights reserved.
 *

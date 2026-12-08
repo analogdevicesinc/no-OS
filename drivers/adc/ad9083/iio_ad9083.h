@@ -3,7 +3,7 @@
 *   @brief  Header file of iio_ad9083
 *   @author Cristian Pop (cristian.pop@analog.com)
 ********************************************************************************
-* Copyright (c) 2020 Analog Devices, Inc.
+* Copyright (c) 2020-2026 Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

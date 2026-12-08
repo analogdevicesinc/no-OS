@@ -2,7 +2,7 @@
 *   @file    ad7124_regs.c
 *   @brief   AD7124-8 register initialization file for ad7124-8pmdz project.
 ********************************************************************************
-* Copyright (c) 2015-2019 Analog Devices, Inc.
+* Copyright (c) 2015-2026 Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

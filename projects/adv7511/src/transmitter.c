@@ -1,7 +1,7 @@
 /***************************************************************************//**
  *   @file   transmitter.c
 ********************************************************************************
- * Copyright (c) 2013 Analog Devices, Inc.
+ * Copyright (c) 2013-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *

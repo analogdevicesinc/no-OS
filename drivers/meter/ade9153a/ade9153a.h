@@ -3,7 +3,7 @@
  *   @brief  Header file of ADE9153A Driver.
  *   @author Radu Etz (radu.etz@analog.com)
 ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

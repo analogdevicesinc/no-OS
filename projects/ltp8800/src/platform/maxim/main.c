@@ -3,7 +3,7 @@
  *   @brief  Main file for Maxim platform of ltp8800 project.
  *   @author Cedric Justine Encarnacion (cedricjustine.encarnacion@analog.com)
 ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

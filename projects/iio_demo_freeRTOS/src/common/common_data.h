@@ -3,7 +3,7 @@
  *   @brief  Defines common data to be used by iio_demo_freeRTOS examples.
  *   @author Robert Budai (robert.budai@analog.com)
 ********************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

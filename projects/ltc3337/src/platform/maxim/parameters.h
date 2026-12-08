@@ -2,7 +2,7 @@
  *   @brief  Definitions specific to Maxim platform used by ltc3337 project.
  *   @author Brent Kowal (brent.kowal@analog.com)
  ********************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *******************************************************************************/

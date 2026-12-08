@@ -3,7 +3,7 @@
  *   @brief  Source file for the ad2s1210 driver
  *   @author Axel Haslam (ahaslam@baylibre.com)
 ********************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  * Copyright (c) 2023 BayLibre, SAS.
  *
  * SPDX-License-Identifier: BSD-3-Clause

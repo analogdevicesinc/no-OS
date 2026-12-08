@@ -3,7 +3,7 @@
  *   @brief  Implementation of AD9523 Driver.
  *   @author ACozma(andrei.cozma@analog.com)
  ********************************************************************************
- * Copyright (c) 2012-2016 Analog Devices, Inc.
+ * Copyright (c) 2012-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *

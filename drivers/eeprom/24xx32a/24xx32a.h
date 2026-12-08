@@ -3,7 +3,7 @@
  *   @brief  Header file of 24AA32A/24LC32A Interface
  *   @author Mahesh Phalke (mahesh.phalke@analog.com)
 ********************************************************************************
- * Copyright (c) 2022 Analog Devices, Inc.
+ * Copyright (c) 2022-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

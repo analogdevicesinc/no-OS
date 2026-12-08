@@ -3,7 +3,7 @@
  *   @brief  Private definitions of the SPI Engine
  *   @author Sergiu Cuciurean (sergiu.cuciurean@analog.com)
 ********************************************************************************
- * Copyright (c) 2019 Analog Devices, Inc.
+ * Copyright (c) 2019-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

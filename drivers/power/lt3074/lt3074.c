@@ -3,7 +3,7 @@
 *   @brief  Source code of the LT3074 Driver
 *   @authors Cedric Justine Encarnacion (cedricjustine.encarnacion@analog.com)
 ********************************************************************************
-* Copyright (c) 2025 Analog Devices, Inc.
+* Copyright (c) 2025-2026 Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
  *   @brief  Header file of AD7779 Driver.
  *   @author DBogdan (dragos.bogdan@analog.com)
 ********************************************************************************
- * Copyright (c) 2016 Analog Devices, Inc.
+ * Copyright (c) 2016-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

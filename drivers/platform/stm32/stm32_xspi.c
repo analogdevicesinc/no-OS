@@ -3,7 +3,7 @@
  *   @brief  Implementation of stm32 xspi driver.
  *   @author Naga Himanshu Indraganti (naga.indraganti@analog.com)
 ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

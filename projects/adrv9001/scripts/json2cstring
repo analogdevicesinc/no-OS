@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: BSD-3-Clause
-# Copyright (c) 2022 Analog Devices, Inc.
+# Copyright (c) 2022-2026 Analog Devices, Inc.
 #
 # Usage example:
 #     json2cstring path/to/file.json

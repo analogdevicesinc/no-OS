@@ -4,7 +4,7 @@
  *           project.
  *   @author Esteban Blanc (eblanc@baylibre.com)
 ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  * Copyright 2024(c) BayLibre, SAS.
  *
  * SPDX-License-Identifier: BSD-3-Clause

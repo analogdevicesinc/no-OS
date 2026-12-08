@@ -3,7 +3,7 @@
  *   @brief  Implementation of HMC7044, HMC7043 Driver.
  *   @author DBogdan (dragos.bogdan@analog.com)
 ********************************************************************************
- * Copyright (c) 2018-2020 Analog Devices, Inc.
+ * Copyright (c) 2018-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

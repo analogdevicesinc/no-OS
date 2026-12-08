@@ -3,7 +3,7 @@
  *   @brief  Platform dependent parameters.
  *   @author DHotolea (dan.hotoleanu@analog.com)
 ********************************************************************************
- * Copyright (c) 2020 Analog Devices, Inc.
+ * Copyright (c) 2020-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

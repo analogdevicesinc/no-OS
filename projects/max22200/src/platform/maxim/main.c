@@ -3,7 +3,7 @@
  *   @brief  Main file for Maxim platform of MAX22200 project.
  *   @author Radu Sabau (radu.sabau@analog.com)
 ********************************************************************************
- * Copyright (c) 2023 Analog Devices, Inc.
+ * Copyright (c) 2023-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

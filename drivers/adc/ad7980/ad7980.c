@@ -3,7 +3,7 @@
  *   @brief  Implementation of 7980 Driver.
  *   @author Bancisor Mihai(Bancisor.Mihai@analog.com)
 ********************************************************************************
- * Copyright (c) 2012 Analog Devices, Inc.
+ * Copyright (c) 2012-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

@@ -3,7 +3,7 @@
 *   @brief  Implementation of ADE7758 Driver.
 *   @author REtz (radu.etz@analog.com)
 ********************************************************************************
-* Copyright (c) 2025 Analog Devices, Inc.
+* Copyright (c) 2025-2026 Analog Devices, Inc.
 *
 * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

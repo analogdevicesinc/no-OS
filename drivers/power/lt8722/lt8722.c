@@ -3,7 +3,7 @@
  *   @brief  Source file for the LT8722 Driver
  *   @author Ramon Cristopher Calam (ramoncristopher.calam@analog.com)
 ********************************************************************************
- * Copyright (c) 2024 Analog Devices, Inc.
+ * Copyright (c) 2024-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

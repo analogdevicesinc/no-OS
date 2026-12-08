@@ -3,7 +3,7 @@
  *   @brief  Implementation for the Open Alliance TC6 SPI driver.
  *   @author Ciprian Regus (ciprian.regus@analog.com)
  ********************************************************************************
- * Copyright (c) 2025 Analog Devices, Inc.
+ * Copyright (c) 2025-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *******************************************************************************/

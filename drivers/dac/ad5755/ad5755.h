@@ -4,7 +4,7 @@
  *           devices: AD5755, AD5755-1 and AD5757
  *   @author Istvan Csomortani (istvan.csomortani@analog.com)
 ********************************************************************************
- * Copyright (c) 2012 Analog Devices, Inc.
+ * Copyright (c) 2012-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/

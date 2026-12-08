@@ -3,7 +3,7 @@
  *   @brief  Implementation of IIO trigger example for eval-adis1646x project.
  *   @author RBolboac (ramona.gradinariu@analog.com)
 ********************************************************************************
- * Copyright (c) 2022 Analog Devices, Inc.
+ * Copyright (c) 2022-2026 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
 *******************************************************************************/
