@@ -203,17 +203,30 @@ else()
   set(VENV_PYTHON_EXE "${VENV_DIR}/bin/python3")
 endif()
 
+set(REQS_FILE "${NO_OS_DIR}/tools/scripts/requirements.txt")
+set(REQS_STAMP "${VENV_DIR}/.requirements.sha256")
+
 if(NOT EXISTS "${VENV_PYTHON_EXE}")
   message(STATUS "Creating Python virtual environment in ${VENV_DIR}")
   no_os_run_checked(
     WHAT "creating the Python virtual environment in ${VENV_DIR}"
     COMMAND ${Python3_EXECUTABLE} -m venv ${VENV_DIR})
+endif()
 
-  set(REQS_FILE "${NO_OS_DIR}/tools/scripts/requirements.txt")
+# (Re)install the requirements whenever requirements.txt changes, not only
+# when the venv is created, so existing checkouts pick up new dependencies.
+file(SHA256 "${REQS_FILE}" _reqs_hash)
+set(_reqs_installed_hash "")
+if(EXISTS "${REQS_STAMP}")
+  file(READ "${REQS_STAMP}" _reqs_installed_hash)
+  string(STRIP "${_reqs_installed_hash}" _reqs_installed_hash)
+endif()
+if(NOT _reqs_hash STREQUAL _reqs_installed_hash)
   message(STATUS "Installing Python dependencies from ${REQS_FILE}")
   no_os_run_checked(
     WHAT "installing Python dependencies from ${REQS_FILE}"
     COMMAND ${VENV_PYTHON_EXE} -m pip install -r ${REQS_FILE})
+  file(WRITE "${REQS_STAMP}" "${_reqs_hash}\n")
 endif()
 
 if(NOT ${NATIVE_BUILD})
