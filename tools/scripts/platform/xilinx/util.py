@@ -1221,11 +1221,26 @@ def _init_ps_cortexr5(session, hw_path, hw_file, jtagtarget):
     session.targets('-s', filter=_build_filter('Cortex-R5 #0', jtagtarget))
 
 
-def _init_ps_versal(session, jtagtarget):
-    """Initialize PS for Versal (cortexa72) after PDI programming."""
-    filt = _build_filter('Cortex-A72*0', jtagtarget)
-    session.targets('-s', filter=filt)
-    session.rst('-c', type='processor')
+def _is_versal(cpu):
+    """True for a Versal core (psv_cortexa72 / psv_cortexr5)."""
+    return "_psv_" in cpu or cpu.startswith("psv_")
+
+
+def _init_ps_versal(session, cpu, jtagtarget):
+    """Initialize the Versal core (A72 or R5) after PDI programming."""
+    if "cortexr5" in cpu:
+        # The PDI leaves the RPU cluster in reset, and a processor reset
+        # is refused while it is active ("RPU reset is active"). Reset
+        # the cores from the RPU target instead; that releases them,
+        # stopped, ready for the ELF download.
+        session.targets('-s', filter=_build_filter('RPU*', jtagtarget))
+        session.rst('-c', type='cores')
+        session.targets('-s', filter=_build_filter('Cortex-R5*0',
+                                                   jtagtarget))
+    else:
+        session.targets('-s', filter=_build_filter('Cortex-A72*0',
+                                                   jtagtarget))
+        session.rst('-c', type='processor')
     time.sleep(2)
     session.configparams('force-mem-accesses', 1)
 
@@ -1402,7 +1417,7 @@ def upload(hw_path, hw_file, binary, target, fsbl_file, jtagtarget):
 
     session = xsdb.start_debug_session()
 
-    if "cortexa72" in cpu:
+    if _is_versal(cpu):
         # Versal flow: device_program for PDI, then ELF download
         _upload_versal(session, hw_path, hw_file, cpu, binary, jtagtarget)
     else:
@@ -1414,7 +1429,7 @@ def upload(hw_path, hw_file, binary, target, fsbl_file, jtagtarget):
 
 
 def _upload_versal(session, hw_path, hw_file, cpu, binary, jtagtarget):
-    """Upload flow for Versal: device_program + A72 init + ELF download."""
+    """Upload flow for Versal: device_program + A72/R5 init + ELF download."""
     # The PDI is extracted from the .xsa at configure time (CMake
     # extract_xsa_members -> hw_path). Its name inside the XSA may differ from
     # the XSA filename, so glob for it.
@@ -1426,10 +1441,29 @@ def _upload_versal(session, hw_path, hw_file, cpu, binary, jtagtarget):
         sys.exit(1)
     pdi_path = pdi_files[0]
 
-    # Program PDI via vivado_lab (included in Vitis Embedded Kit).
-    # xsdb device_program is unreliable for Versal (ROM errors).
-    print("INFO: Programming Versal PDI via vivado_lab...")
     pdi_norm = os.path.normpath(pdi_path)
+
+    # Program the PDI via vivado_lab when it is available (Vitis 2025.1 ships
+    # it): xsdb device_program has been unreliable for Versal (ROM errors).
+    # Without vivado_lab (e.g. a Vitis 2026.1 install), fall back to xsdb.
+    import shutil as _shutil
+    if not _shutil.which("vivado_lab"):
+        print("INFO: vivado_lab not found, programming Versal PDI via xsdb...")
+        _connect_session(session)
+        session.targets('-s', filter=_build_filter('Versal*', jtagtarget))
+        try:
+            session.device_program(file=pdi_norm)
+        except Exception as e:
+            print(f"ERROR: PDI programming failed: {e}")
+            sys.exit(1)
+        print("INFO: PDI programmed successfully. Waiting for PLM...")
+        time.sleep(5)
+
+        _init_ps_versal(session, cpu, jtagtarget)
+        _write_ps(session, cpu, binary, jtagtarget)
+        return
+
+    print("INFO: Programming Versal PDI via vivado_lab...")
     vivado_script = f'''
 open_hw_manager
 connect_hw_server -url TCP:localhost:3121
@@ -1454,8 +1488,8 @@ exit
     _connect_session(session)
     time.sleep(3)
 
-    # Initialize A72 and download ELF
-    _init_ps_versal(session, jtagtarget)
+    # Initialize the A72 or R5 and download ELF
+    _init_ps_versal(session, cpu, jtagtarget)
     _write_ps(session, cpu, binary, jtagtarget)
 
 

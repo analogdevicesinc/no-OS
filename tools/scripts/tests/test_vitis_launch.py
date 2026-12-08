@@ -8,7 +8,7 @@ from conftest import DATA_DIR
 from no_os_tools import vitis_launch as vl
 
 ARCHES = ["psu_cortexa53_0", "psu_cortexr5_0", "ps7_cortexa9_0", "sys_mb",
-          "psv_cortexa72_0", "weird"]
+          "psv_cortexa72_0", "psv_cortexr5_0", "weird"]
 ARGS = dict(project_name="p", xsa_path="system_top.xsa", elf_path="/ws/build/p.elf",
             fsbl_path="b/fsbl.elf", project_dir="/ws")
 

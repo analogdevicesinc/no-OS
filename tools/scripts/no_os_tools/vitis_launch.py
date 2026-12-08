@@ -28,6 +28,13 @@ def detect_arch_config(arch):
             'useFsbl': True,
             'initType': 'zu'
         }
+    elif 'psv_cortexr5' in arch_lower:
+        return {
+            'debugType': 'baremetal-versal',
+            'targetCpu': 'psv_cortexr5_0',
+            'useFsbl': False,
+            'initType': 'versal'
+        }
     elif 'cortexr5' in arch_lower or 'psu_cortexr5' in arch_lower:
         return {
             'debugType': 'baremetal-zu',
