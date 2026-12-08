@@ -101,6 +101,7 @@ jobs:
         shell: pwsh
         run: |
           pip install requests
+          python3 -m pip install -r tools/scripts/requirements.txt
 
           cloudsmith download ${{ secrets.DEPENDENCIES_REPO }} CDM-v2.12.36.20-WHQL-Certified.zip
           cloudsmith download ${{ secrets.DEPENDENCIES_REPO }} LibMPSSE_1.0.7.zip

@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 Analog Devices, Inc.
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "no-os-tools"
+dynamic = ["version"]
+description = "Build and developer tooling for the Analog Devices no-OS repository"
+readme = "README.rst"
+license = { text = "BSD-3-Clause" }
+requires-python = ">=3.9"
+dependencies = ["click>=8.0"]
+
+[project.optional-dependencies]
+kconfig = ["kconfiglib>=14.1"]
+jlink = ["pylink-square>=1.6"]
+plot = ["matplotlib"]
+ci = ["requests"]
+all = ["kconfiglib>=14.1", "pylink-square>=1.6", "matplotlib", "requests"]
+test = ["pytest>=7", "kconfiglib>=14.1"]
+
+[project.scripts]
+no-os = "no_os_tools.cli:main"
+
+[project.urls]
+Documentation = "https://analogdevicesinc.github.io/no-OS/"
+Source = "https://github.com/analogdevicesinc/no-OS"
+
+[tool.setuptools.dynamic]
+version = { attr = "no_os_tools.__version__" }
+
+[tool.setuptools.packages.find]
+# tools/scripts also holds the legacy entry-point shims, platform/ helpers
+# and tests/: ship only the package.
+where = ["."]
+include = ["no_os_tools*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = [
+    "repo: tests that read the real no-OS checkout (fast, no builds)",
+]
