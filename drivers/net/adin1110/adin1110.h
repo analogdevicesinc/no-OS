@@ -12,15 +12,39 @@
 #define _ADIN1110_H
 
 #include <stdbool.h>
-#include "no_os_spi.h"
-#include "no_os_gpio.h"
+#include "capi_spi.h"
+#include "capi_gpio.h"
 #include "no_os_util.h"
 
 #include "oa_tc6.h"
+#include "adin1110_mac.h"
+#include "adin1110_phy.h"
 
 #define ADIN1110_BUFF_LEN			1530
 #define ADIN1110_OA_TX_BUFF_NUM			2
 #define ADIN1110_OA_RX_BUFF_NUM			5
+/* Most Generic SPI FIFO bursts one datapath poll may clock */
+#define ADIN1110_std_spi_POLL_BURSTS		4
+/* Generic SPI frame buffers the driver can hold queued per direction */
+#define ADIN1110_TX_QUEUE_LEN			4
+#define ADIN1110_RX_QUEUE_LEN			8
+/* High priority RX ring slots (rx_hi_prio), a power of two */
+#ifndef ADIN1110_RX_HP_QUEUE_LEN
+#define ADIN1110_RX_HP_QUEUE_LEN		4
+#endif
+/* ADIN2111 forwarding table for ADIN2111_TX_PORT_AUTO, and its entry lifetime in age ticks */
+#ifndef ADIN2111_FWD_TABLE_SIZE
+#define ADIN2111_FWD_TABLE_SIZE			16
+#endif
+#ifndef ADIN2111_FWD_MAX_AGE
+#define ADIN2111_FWD_MAX_AGE			16
+#endif
+/* Headroom for the SPI header, TA, CRC, frame header and RX time stamp ahead of a frame */
+#define ADIN1110_FRAME_HDR_ROOM			16
+/* Largest frame with FCS (1518 + 4), plus an 8 byte RX time stamp and the 4 byte read alignment */
+#define ADIN1110_FRAME_BUFF_SIZE		1536
+/* Longest RX time stamp, the 64-bit 1588 format */
+#define ADIN1110_RX_TS_MAX_LEN			8
 #define ADIN1110_ETH_ALEN			6
 #define ADIN1110_ETHERTYPE_LEN			2
 #define ADIN1110_ETH_HDR_LEN			14
@@ -28,6 +52,22 @@
 
 #define ADIN1110_FCS_LEN			4
 #define ADIN1110_MAC_LEN			6
+#define ADIN1110_ETH_MIN_LEN			60
+#define ADIN1110_ETH_MAX_LEN			1518
+/* TX FIFO bytes the MAC uses per frame on top of the frame and its header */
+#define ADIN1110_INTERNAL_SIZE_HEADER_LEN	2
+
+/*
+ * Generic SPI transfer buffer: read header and CRC (4) plus the longest frame
+ * burst, 1536 bytes (frame header, 8 byte time stamp, 1518 byte frame and FCS,
+ * 4 byte aligned).
+ */
+#define ADIN1110_BUFF_LEN			1540
+/* Most registers one adin1110_reg_read_burst() call may read */
+#define ADIN1110_MAX_BURST_REGS			16
+/* Read header, TA/CRC byte, then 4 data + 1 CRC bytes per register */
+#define ADIN1110_CTRL_BUFF_LEN			(4 + 5 * ADIN1110_MAX_BURST_REGS)
+
 
 #define ADIN1110_ADDR_MASK			NO_OS_GENMASK(12, 0)
 #define ADIN1110_RD_FRAME_SIZE			7
@@ -35,6 +75,16 @@
 #define ADIN1110_RD_HDR_SIZE			3
 #define ADIN1110_WR_HDR_SIZE			2
 #define ADIN1110_PHY_ID_REG			1
+#define ADIN1110_PHY_ID_OUI_MASK	NO_OS_GENMASK(31, 10)
+#define ADIN1110_PHY_ID_MODEL_MASK	NO_OS_GENMASK(9, 4)
+#define ADIN1110_PHY_ID_REV_MASK	NO_OS_GENMASK(3, 0)
+#define ADIN1110_IDVER_REG			0x00
+
+/* PHY vendor specific MMD 1 (0x1E) registers */
+#define ADIN1110_MMD1_DEV_ID1_REG		0x0002
+#define ADIN1110_MMD1_DEV_ID2_REG		0x0003
+#define ADIN1110_MGMT_PRT_PKG_REG		0x8C22
+#define ADIN1110_DIG_REV_REG			0x900E
 
 #define ADIN1110_PHY_ID				0x0283BC91
 #define ADIN2111_PHY_ID				0x0283BCA1
@@ -58,26 +108,53 @@
 
 #define ADIN1110_CONFIG1_REG			0x04
 #define ADIN1110_CONFIG1_SYNC			NO_OS_BIT(15)
+#define ADIN1110_TXFCSVE				NO_OS_BIT(14)
 
 #define ADIN1110_CONFIG2_REG			0x06
+#define ADIN2111_P1_FWD_UNK2P2_MASK		NO_OS_BIT(13)
+#define ADIN2111_P2_FWD_UNK2P1_MASK		NO_OS_BIT(14)
 #define ADIN2111_P2_FWD_UNK2HOST_MASK		NO_OS_BIT(12)
 #define ADIN2111_PORT_CUT_THRU_EN		NO_OS_BIT(11)
 #define ADIN1110_CRC_APPEND			NO_OS_BIT(5)
 #define ADIN1110_FWD_UNK2HOST_MASK		NO_OS_BIT(2)
-
+#define ADIN1110_STATUS0_PHYINT			NO_OS_BIT(7)
+#define ADIN1110_STATUS0_TTSCA_MASK		NO_OS_GENMASK(10, 8)
+/* TXPE, TXBOE, TXBUE, RXBOE, LOFE, HDRE, RESETC, TXFCSE, CDPE */
+#define ADIN1110_STATUS0_ERR_MASK		(NO_OS_GENMASK(6, 0) | \
+										NO_OS_GENMASK(12, 11))
+						 
 #define ADIN1110_STATUS0_REG			0x08
 #define ADIN1110_STATUS0_TXPE_MASK		NO_OS_BIT(0)
 #define ADIN1110_RESETC_MASK			NO_OS_BIT(6)
 
 #define ADIN1110_STATUS1_REG			0x09
 #define ADIN1110_LINK_STATE_MASK		NO_OS_BIT(0)
+#define ADIN1110_LINK_CHANGE			NO_OS_BIT(1)
 #define ADIN2111_P2_RX_RDY			NO_OS_BIT(17)
 #define ADIN1110_SPI_ERR			NO_OS_BIT(10)
 #define ADIN1110_RX_RDY				NO_OS_BIT(4)
+#define ADIN1110_RX_RDY_HI			NO_OS_BIT(5)
+#define ADIN1110_RX_IFG_ERR			NO_OS_BIT(8)
+#define ADIN1110_RX_ECC_ERR			NO_OS_BIT(11)
+#define ADIN1110_TX_ECC_ERR			NO_OS_BIT(12)
+#define ADIN2111_P2_RX_RDY_HI			NO_OS_BIT(18)
+#define ADIN2111_P2_PHYINT			NO_OS_BIT(19)
+#define ADIN2111_P2_TTSCA_MASK			NO_OS_GENMASK(22, 20)
+#define ADIN2111_P2_RX_IFG_ERR			NO_OS_BIT(23)
+#define ADIN2111_P2_TXFCSE			NO_OS_BIT(24)
 
+/* PHY interrupt status, cleared on read (MMD 0x1E / 0x1F) */
+#define ADIN1110_CRSM_IRQ_STATUS_REG		0x0010
+#define ADIN1110_PHY_SUBSYS_IRQ_STATUS_REG	0x0011
+#define ADIN1110_PHY_SUBSYS_MMD		0x1F
+#define ADIN1110_PHY_SUBSYS_IRQ_MASK_REG	0x0021
+#define ADIN1110_PHY_LINK_STAT_CHNG		NO_OS_BIT(1)
+
+#define ADIN1110_IMASK0_REG			0x0C
 #define ADIN1110_IMASK1_REG			0x0D
 #define ADIN2111_RX_RDY_IRQ			NO_OS_BIT(17)
 #define ADIN1110_SPI_ERR_IRQ			NO_OS_BIT(10)
+#define ADIN1110_PHYINT_IRQ			NO_OS_BIT(7)
 #define ADIN1110_RX_RDY_IRQ			NO_OS_BIT(4)
 #define ADIN1110_TX_RDY_IRQ			NO_OS_BIT(3)
 
@@ -111,6 +188,17 @@
 #define ADIN1110_FIFO_CLR_RX_MASK		NO_OS_BIT(0)
 #define ADIN1110_FIFO_CLR_TX_MASK		NO_OS_BIT(1)
 
+#define ADIN1110_FIFO_MAX_SIZE_KB			28u
+#define ADIN1110_FIFO_SIZE_UNIT_KB			2u
+#define ADIN1110_FIFO_SIZE_FIELD_COUNT		7u
+#define ADIN1110_FIFO_HTX_SIZE_MASK			NO_OS_GENMASK(3, 0)
+#define ADIN1110_FIFO_P1_RX_LO_SIZE_MASK	NO_OS_GENMASK(7, 4)
+#define ADIN1110_FIFO_P1_RX_HI_SIZE_MASK	NO_OS_GENMASK(11, 8)
+#define ADIN2111_FIFO_P2_RX_LO_SIZE_MASK	NO_OS_GENMASK(15, 12)
+#define ADIN2111_FIFO_P2_RX_HI_SIZE_MASK	NO_OS_GENMASK(19, 16)
+#define ADIN2111_FIFO_P1_TX_SIZE_MASK		NO_OS_GENMASK(23, 20)
+#define ADIN2111_FIFO_P2_TX_SIZE_MASK		NO_OS_GENMASK(27, 24)
+
 #define ADIN1110_MAC_RST_STATUS_REG		0x3B
 
 #define ADIN2111_MAC_ADDR_APPLY2PORT2		NO_OS_BIT(31)
@@ -142,6 +230,8 @@
 
 #define ADIN1110_RX_DROP_FULL_CNT_REG		0xAC
 #define ADIN1110_RX_DROP_FILT_CNT_REG		0xAD
+/* Port 2 copy of the 0xA0-0xAD counters */
+#define ADIN2111_P2_STAT_CNT_OFFSET		0x30
 
 #define ADIN1110_RX_FSIZE_REG			0x90
 #define ADIN1110_RX_REG				0x91
@@ -158,6 +248,13 @@
 
 #define ADIN1110_WR_HEADER_LEN			2
 #define ADIN1110_FRAME_HEADER_LEN		2
+
+/* Generic SPI frame header, sent big-endian ahead of each FIFO frame */
+#define ADIN1110_FRAME_HDR_PORT			NO_OS_BIT(0)
+#define ADIN1110_FRAME_HDR_TS_PRESENT	NO_OS_BIT(2)
+#define ADIN1110_FRAME_HDR_TS_PARITY	NO_OS_BIT(3)
+#define ADIN1110_FRAME_HDR_EGRESS_CAPT	NO_OS_GENMASK(7, 6)
+#define ADIN1110_FRAME_HDR_PRIO			NO_OS_BIT(10)
 #define ADIN1110_RD_HEADER_LEN			3
 #define ADIN1110_REG_LEN			4
 #define ADIN1110_CRC_LEN			1
