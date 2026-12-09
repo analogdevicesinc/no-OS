@@ -275,6 +275,86 @@ enum adin1110_chip_id {
 };
 
 /**
+ * @brief ADIN1110 Standard SPI device descriptor
+ */
+struct adin1110_std_spi {
+	/* Submitted buffers waiting for a FIFO burst */
+	struct adin1110_frame_buffer *tx_q_buf[ADIN1110_TX_QUEUE_LEN];
+	struct adin1110_frame_buffer *rx_q_buf[ADIN1110_RX_QUEUE_LEN];
+	struct adin1110_queue tx_q;
+	struct adin1110_queue rx_q;
+	/* Taken from tx_q/rx_q for the burst in flight; TX waits here for room */
+	struct adin1110_frame_buffer *tx_cur;
+	struct adin1110_frame_buffer *rx_cur;
+	/* Free driver TX ring slots, for adin1110_write_fifo() */
+	struct adin1110_frame_buffer *tx_free_buf[ADIN1110_TX_QUEUE_LEN];
+	struct adin1110_queue tx_free;
+	/* TX bursts that failed; their frames were dropped, not retried */
+	volatile uint32_t tx_errors;
+	/* Filled driver RX ring slots per port, for adin1110_read_fifo() */
+	struct adin1110_frame_buffer *rx_done_buf[ADIN2111_PORTS][ADIN1110_RX_QUEUE_LEN];
+	struct adin1110_queue rx_done[ADIN2111_PORTS];
+	/* RX bursts that failed; their frames were dropped */
+	volatile uint32_t rx_errors;
+	/* RX frames whose sw_fcs check failed; they were delivered */
+	volatile uint32_t rx_fcs_errors;
+	/* rx_hi_prio: free high priority ring slots, and the filled ones per port */
+	struct adin1110_frame_buffer *rx_hp_q_buf[ADIN1110_RX_HP_QUEUE_LEN];
+	struct adin1110_queue rx_hp_q;
+	struct adin1110_frame_buffer *rx_done_hp_buf[ADIN2111_PORTS][ADIN1110_RX_HP_QUEUE_LEN];
+	struct adin1110_queue rx_done_hp[ADIN2111_PORTS];
+	/* rx_hi_prio: frames dropped, no free ring slot of their priority */
+	volatile uint32_t rx_prio_dropped;
+	/* The RX burst in flight lands in a high priority slot */
+	bool rx_cur_hp;
+	/* Frames too big for a frame buffer, drained from the RX FIFO and dropped */
+	volatile uint32_t rx_oversize;
+	/* Bytes of the oversized frame still in the RX FIFO, and the chunk in flight */
+	uint32_t drain_left;
+	uint32_t drain_chunk;
+	uint8_t drain_port;
+	/* Application callbacks, indexed by enum adin1110_event */
+	adin1110_event_cb_t cb[ADIN1110_EVT_MAX];
+	void *cb_arg[ADIN1110_EVT_MAX];
+	/* IMASK0/IMASK1 as written: a set bit masks its nINT source */
+	uint32_t imask0;
+	uint32_t imask1;
+	/* Last serviced interrupt status, passed to the status events */
+	struct adin1110_status status;
+	/* Free TX FIFO bytes, refreshed from TX_SPACE only when short */
+	uint32_t tx_space;
+	/* Bitmask of ports whose RX FIFO may hold frames */
+	uint8_t rx_rdy;
+	/* Bitmask of ports whose RX_RDY was cleared since their last frame */
+	uint8_t rx_cleared;
+	bool last_rx;
+	/* Frame bursts run over non-blocking DMA (SPI callback registered) */
+	bool dma;
+	/* Set once nINT is seen; until then the RX FIFOs are polled */
+	bool irq_driven;
+	volatile bool irq_pending;
+	/* nINT was seen but STATUS0/1 not yet read and cleared */
+	bool status_owed;
+	bool link_valid;
+	bool link_up;
+	uint64_t link_check_us;
+	uint32_t link_polls;
+
+	enum adin1110_std_spi_xfer xfer;
+	struct capi_spi_transfer spi_xfer;
+	volatile bool xfer_done;
+	volatile bool xfer_error;
+	uint32_t rx_frame_size;
+	uint8_t rx_port;
+	/* RX frames carry a time stamp (FTSE set by adin1110_ts_enable()) */
+	bool ts_expect;
+	/* Its width, 4 or 8 bytes, kept after ts_enable(NONE) for frames still queued */
+	uint8_t ts_width;
+	/* Time stamp bytes the RX burst in flight made room for */
+	uint8_t rx_ts_len;
+};
+
+/**
  * @brief ADIN1110 device descriptor.
  */
 struct adin1110_desc {
