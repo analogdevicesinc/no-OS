@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 name = "no-os-tools"
 dynamic = ["version"]
 description = "Build and developer tooling for the Analog Devices no-OS repository"
-readme = "README.rst"
+readme = "README.md"
 license = { text = "BSD-3-Clause" }
 requires-python = ">=3.9"
 dependencies = ["click>=8.0"]
