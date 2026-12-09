@@ -1106,7 +1106,7 @@ static void iio_process_async_triggers(struct iio_desc *desc)
 
 		if (dev->dev_descriptor->trigger_handler) {
 			dev->dev_descriptor->trigger_handler(&dev->dev_data);
-			desc->trigs[i].triggered = 0;
+			desc->trigs[dev->trig_idx].triggered = 0;
 		}
 	}
 }
