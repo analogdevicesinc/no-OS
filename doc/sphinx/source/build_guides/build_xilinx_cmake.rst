@@ -11,21 +11,22 @@ Linux
 
 Prerequisites
 -------------
-Assuming the Vitis 2022.2 is installed at this path:
+Vitis 2025.1 or newer is required. Assuming Vitis 2026.1 is installed at this
+path:
 
 .. code-block::
 
     /path/to/xilinx
-    ├── DocNav
-    ├── Downloads
-    └── Vitis
-        └── 2022.2
+    └── 2026.1
+        └── Vitis
 
 Run:
 
 .. code-block:: bash
 
-    $ source /path/to/xilinx/Vitis/2022.2/settings64.sh
+    $ source /path/to/xilinx/2026.1/Vitis/settings64.sh
+
+.. _xilinx-host-libraries:
 
 Host libraries
 ^^^^^^^^^^^^^^
@@ -157,11 +158,9 @@ the ``JTAG_CABLE_ID`` and/or ``TARGET_CPU`` cache variables at configure time:
           -DHARDWARE=path/to/system_top.xsa \
           -DJTAG_CABLE_ID=<id> -DTARGET_CPU=<cpu>
 
-For interactive debugging, use the Vitis IDE.
-
-.. tip::
-   For detailed Vitis IDE debugging instructions, see
-   :doc:`build_xilinx_vitis2025`.
+For interactive debugging, open the project in the Vitis IDE by adding
+``--open`` to the ``no_os_build.py build`` command. See
+:doc:`build_xilinx_vitis2025` for the steps.
 
 .. note::
    Code navigation in the IDE (Go to Definition, error markers) relies on the
