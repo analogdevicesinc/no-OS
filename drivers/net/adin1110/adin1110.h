@@ -275,6 +275,127 @@ enum adin1110_chip_id {
 };
 
 /**
+ * @brief Generic SPI FIFO burst in flight.
+ */
+enum adin1110_std_spi_xfer {
+	ADIN1110_STD_SPI_XFER_NONE,
+	ADIN1110_STD_SPI_XFER_RX,
+	ADIN1110_STD_SPI_XFER_TX,
+	/* A chunk of a frame too big for a frame buffer, read out and dropped */
+	ADIN1110_STD_SPI_XFER_DRAIN,
+};
+
+/**
+ * @brief Generic SPI frame events reported to the application callback.
+ */
+enum adin1110_event {
+	/* A submitted TX buffer was written to the TX FIFO (or failed) */
+	ADIN1110_EVT_TX_DONE,
+	/* A frame was received into the driver RX ring (or failed) */
+	ADIN1110_EVT_RX_DONE,
+	/*
+	 * Link status changed, data: struct adin1110_status. ADIN1110: from
+	 * STATUS1.LINK_CHANGE, ADIN2111: from a port's PHY interrupt.
+	 */
+	ADIN1110_EVT_LINK_CHANGE,
+	/* A TX timestamp was captured (TTSCAx), data: struct adin1110_status */
+	ADIN1110_EVT_TIMESTAMP_RDY,
+	/*
+	 * Any other unmasked nINT source: errors, reset complete, PHY interrupt.
+	 * Fires after the specific events, data: struct adin1110_status
+	 */
+	ADIN1110_EVT_STATUS,
+	ADIN1110_EVT_MAX,
+};
+
+/**
+ * @brief Interrupt status snapshot passed to the status event callbacks.
+ */
+struct adin1110_status {
+	/* STATUS0 and STATUS1 as read, before being cleared */
+	uint32_t status0;
+	uint32_t status1;
+	/*
+	 * Per port PHY interrupt status, read when PHYINT is set: CRSM_IRQ_STATUS
+	 * in bits 15:0, PHY_SUBSYS_IRQ_STATUS in bits 31:16. 0 if not read.
+	 */
+	uint32_t phy_status[2];
+	/* OA LINK_CHANGE: interface link state (either port up on ADIN2111). */
+	bool link_up;
+};
+
+struct adin1110_frame_buffer;
+
+/**
+ * @brief Ring of fixed size entries, copied in and out. Only the producer
+ *        writes head and only the consumer writes tail, so one side may run
+ *        in an interrupt.
+ */
+struct adin1110_queue {
+	void *entries;
+	uint32_t entry_size;
+	/* Number of entries, a power of two so the counters can wrap */
+	uint32_t len;
+	volatile uint32_t head;
+	volatile uint32_t tail;
+};
+
+/*
+ * Application callback for frame events. In Generic SPI with DMA it runs in the
+ * SPI DMA interrupt, otherwise from adin1110_poll(): keep it short, and do not
+ * submit buffers from it if the main loop submits too.
+ */
+typedef void (*adin1110_frame_cb_t)(void *arg, enum adin1110_event event,
+				    struct adin1110_frame_buffer *frame);
+
+/*
+ * Application callback set by adin1110_register_callback(). data is the
+ * struct adin1110_frame_buffer for TX/RX done, the struct adin1110_status
+ * for the other events. Same context rules as adin1110_frame_cb_t.
+ */
+typedef void (*adin1110_event_cb_t)(void *arg, enum adin1110_event event,
+				    void *data);
+
+/**
+ * @brief Generic SPI frame buffer, owned by the application and lent to the
+ *        driver from submit until its callback.
+ */
+struct adin1110_frame_buffer {
+	/* The FIFO access header is built here, so data[] is DMA'd in place */
+	uint8_t hdr[ADIN1110_FRAME_HDR_ROOM];
+	uint8_t data[ADIN1110_FRAME_BUFF_SIZE];
+	/* TX: bytes to send. RX: bytes received, without FCS */
+	uint32_t len;
+	/* TX: egress port. RX: ingress port */
+	uint32_t port;
+	/* TX: the TX_FSIZE value, set by the driver when the frame is queued */
+	uint32_t fsize;
+	/* TX: TTSCx register pair to capture the egress time stamp into */
+	enum adin1110_mac_egress_capture egress_capt;
+	/* TX, ADIN2111: written to port 1, then port 2, with a single TX done */
+	bool tx_flood_mode;
+	/* RX: Priority bit, the frame was read from the high priority RX FIFO; valid unless status is -EIO */
+	bool prio;
+	/*
+	 * RX, Generic SPI: time stamp the MAC added (TIME_STAMP_PRESENT). 32-bit
+	 * formats fill timestamp only, 64-bit 1588 puts the seconds in
+	 * timestamp_ext. timestamp_valid is false without one or on a parity error.
+	 */
+	bool timestamp_valid;
+	uint32_t timestamp;
+	uint32_t timestamp_ext;
+	/*
+	 * 0, or a negative error code once the callback runs. RX -EBADMSG: the
+	 * sw_fcs check failed, the frame is delivered anyway.
+	 */
+	int status;
+	/* Per buffer callback, NULL to use adin1110_register_callback()'s */
+	adin1110_frame_cb_t cb;
+	void *cb_arg;
+};
+
+
+/**
  * @brief ADIN1110 Standard SPI device descriptor
  */
 struct adin1110_std_spi {
