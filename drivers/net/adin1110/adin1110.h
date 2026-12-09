@@ -307,6 +307,62 @@ struct adin1110_init_param {
 	bool oa_tc6_spi;
 };
 
+/** Port index for the ADIN2111 forwarding API. ADIN2111_PORT_NOP means no port. */
+enum adin2111_port {
+	ADIN2111_PORT_NOP = -1,
+	ADIN2111_PORT_1 = 0,
+	ADIN2111_PORT_2 = 1,
+	ADIN2111_PORT_NUM = 2,
+};
+
+/**
+ * @brief ADIN2111 TS_TIMER pin, DIGIO_PINMUX.DIGIO_TSTIMER_PINMUX values.
+ */
+enum adin2111_ts_timer_pin {
+	ADIN2111_TS_TIMER_MUX_LED_0 = (ENUM_DIGIO_PINMUX_DIGIO_TSTIMER_PINMUX_LED_0),
+	ADIN2111_TS_TIMER_MUX_INT_N = (ENUM_DIGIO_PINMUX_DIGIO_TSTIMER_PINMUX_INT_N),
+	ADIN2111_TS_TIMER_MUX_NA = (ENUM_DIGIO_PINMUX_DIGIO_TSTIMER_PINMUX_TS_TIMER_NA),
+};
+
+/**
+ * @brief ADIN2111 TS_CAPT pin, DIGIO_PINMUX.DIGIO_TSCAPT_PINMUX values.
+ */
+enum adin2111_ts_capt_pin {
+	/*!< TS_CAPT assigned to LED_1. */
+    ADIN2111_TS_CAPT_MUX_LED_1  =  (0X0001U),
+	/*!< TS_CAPT assigned to TEST_1. */
+    ADIN2111_TS_CAPT_MUX_TEST_1 =  (0X0002U),
+	/*!< TS_CAPT not assigned to any pin. */
+    ADIN2111_TS_CAPT_MUX_NA     =  (0X0003U),
+};
+
+/**
+ * @brief ADIN2111 Dynamic forwarding table entry.
+ */
+struct adin2111_dynamic_table_entry {
+	/* Age of the entry, if 0 the entry is not valid. */
+	uint8_t age;
+	/* Frames with the MAC address source were received from this port. */
+	uint8_t from_port;
+	/* MAC address. */
+	uint8_t mac_address[ADIN1110_ETH_ALEN];
+	/* The entry has been refreshed by another frame arriving from the
+	 * same source address. */
+	uint8_t refresh;
+};
+
+/**
+ * @brief ADIN2111 TX destination for adin2111_submit_tx_frame().
+ */
+enum adin2111_tx_port {
+	ADIN2111_TX_PORT_1,
+	ADIN2111_TX_PORT_2,
+	/* Transmit frames based on dynamic forwarding table. */
+	ADIN2111_TX_PORT_AUTO,
+	/* Transmit frames on both ports. */
+	ADIN2111_TX_PORT_FLOOD,
+};
+
 /**
  * @brief Buffer structure used for frame RX and TX transactions.
  */
