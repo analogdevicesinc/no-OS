@@ -49,9 +49,15 @@ static const struct test_entry tests[] = {
 	{ 0, "IRQ", test_irq, false },
 	{ 0, "SPI", test_spi, false },
 	{ 0, "TIMER", test_timer, false },
+#ifndef CONFIG_ALTERA_PLATFORM_NIOSV
+	/* The Agilex 5 nios_a5e design has no I2C master. */
 	{ 0, "I2C", test_i2c, false },
+#endif
 	{ 0, "UART", test_uart, false },
+#ifndef CONFIG_ALTERA_PLATFORM_NIOSV
+	/* The Agilex 5 nios_a5e design has no memory-to-memory DMA. */
 	{ 0, "DMA", test_dma, false },
+#endif
 };
 
 #define NUM_TESTS	(sizeof(tests) / sizeof(tests[0]))
