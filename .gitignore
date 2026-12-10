@@ -1,6 +1,7 @@
 .metadata
 .no_os_venv
 .cubeide
+.riscfree
 no-os.code-workspace
 SDK.log
 bsp
@@ -15,6 +16,7 @@ build-*
 BUILD
 builds
 build-*
+/build_*/
 exports
 logs
 log.txt
@@ -30,6 +32,13 @@ no-os.code-workspace
 compile_commands.json
 .Xil
 .github/CODEOWNERS
+
+# User/machine-local CMake presets (absolute toolchain/BSP paths)
+CMakeUserPresets.json
+# RiscFree / Nios V debugger session config (regenerated per debug session)
+gdbopxdriscv.ini
+# WSL "downloaded-from-Windows" NTFS alternate-data-stream markers
+*:Zone.Identifier
 .github/PULL_REQUEST_TEMPLATE.md
 libraries/ftd2xx
 
