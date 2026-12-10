@@ -46,9 +46,28 @@ endif()
 # generate time, so resolving them here as well would just recompute the
 # same paths from the same compiler.
 
-set(CMAKE_C_FLAGS "-ffunction-sections -fdata-sections -std=gnu11 -Wall -Wextra" CACHE STRING "C compiler flags" FORCE)
-set(CMAKE_CXX_FLAGS "-ffunction-sections -fdata-sections -Wall -Wextra" CACHE STRING "C++ compiler flags" FORCE)
-set(CMAKE_ASM_FLAGS "-D__ASSEMBLY__" CACHE STRING "ASM compiler flags" FORCE)
+# BFD names for embedding binary blobs (firmware images, profiles) into the ELF
+# via `objcopy -I binary -O <fmt> -B <arch>`. Nios V is a little-endian RV32
+# target. FirmwareBlob.cmake hard-errors if these are unset.
+set(NO_OS_OBJCOPY_BIN_FORMAT "elf32-littleriscv" CACHE INTERNAL
+    "objcopy -O target for binary blobs embedded in the ELF")
+set(NO_OS_OBJCOPY_BIN_ARCH "riscv" CACHE INTERNAL
+    "objcopy -B architecture for binary blobs embedded in the ELF")
+
+# The RISC-V newlib toolchain defines int32_t as `long int`, so drivers that
+# mix `int` and `int32_t` in function-pointer types trip
+# -Wincompatible-pointer-types, an error by default since GCC 14. Both are
+# 32-bit and passed identically on RV32, so keep it a warning.
+# The Nios V/g core is RV32IM with Zicbom and no FPU: build for it so the app
+# uses hardware mul/div and cache-block ops, and matches the BSP library.
+set(_altera_arch_flags "")
+if(_altera_use_niosv)
+    set(_altera_arch_flags " -march=rv32im_zicbom -mabi=ilp32")
+endif()
+
+set(CMAKE_C_FLAGS "-ffunction-sections -fdata-sections -std=gnu11 -Wall -Wextra -Wno-error=incompatible-pointer-types${_altera_arch_flags}" CACHE STRING "C compiler flags" FORCE)
+set(CMAKE_CXX_FLAGS "-ffunction-sections -fdata-sections -Wall -Wextra${_altera_arch_flags}" CACHE STRING "C++ compiler flags" FORCE)
+set(CMAKE_ASM_FLAGS "-D__ASSEMBLY__${_altera_arch_flags}" CACHE STRING "ASM compiler flags" FORCE)
 
 if(DEFINED ENV{ALTERA_CFLAGS} AND NOT "$ENV{ALTERA_CFLAGS}" STREQUAL "")
     string(APPEND CMAKE_C_FLAGS " $ENV{ALTERA_CFLAGS}")
@@ -58,6 +77,11 @@ endif()
 
 if(DEFINED ENV{ALTERA_LDFLAGS} AND NOT "$ENV{ALTERA_LDFLAGS}" STREQUAL "")
     set(CMAKE_EXE_LINKER_FLAGS "$ENV{ALTERA_LDFLAGS}" CACHE STRING "Linker flags" FORCE)
+endif()
+
+# Link against the libgcc multilib that matches the core (see above).
+if(_altera_use_niosv AND NOT CMAKE_EXE_LINKER_FLAGS MATCHES "march=rv32im")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -march=rv32im_zicbom -mabi=ilp32" CACHE STRING "Linker flags" FORCE)
 endif()
 
 message(STATUS "Configured Altera toolchain mode: ${_altera_use_niosv}")
