@@ -11,7 +11,8 @@ Overview
 ``capi_selftest`` exercises the CAPI (Common API) platform abstraction layer
 against real hardware. Each peripheral is driven through its CAPI contract only
 -- never the vendor BSP directly - so the same test sources run unchanged on
-every platform that provides a CAPI backend (Xilinx, STM32, ...). The tests are
+every platform that provides a CAPI backend (Xilinx, STM32, Maxim, Altera
+Nios V). The tests are
 integration tests, not unit tests: a GPIO edge really fires an interrupt, a SPI
 transfer really loops MOSI back to MISO, an I2C initiator really addresses a
 second controller wired up as a target, and so on.
@@ -58,10 +59,20 @@ otherwise it reports as a SKIP.
 	  masks it), ``RECONNECT`` (re-point the callback), ``REPEATED_EDGES``
 	  (N pulses deliver N events, scaled by ``GPIO_IRQ_EVENTS_PER_EDGE``).
 
-``SPI`` - external MOSI->MISO loopback
-	* Always: ``BASIC``, ``MODES`` (all four), ``LSB_FIRST``, ``DATA``.
+``SPI`` - external MOSI->MISO loopback, or a chip-ID read
+	* ``BASIC``, ``MODES`` (all four), ``LSB_FIRST``, ``DATA`` - gated on
+	  ``SPI_HAS_LOOPBACK`` (default 1). Set it to 0 on a board with no
+	  MOSI-to-MISO strap.
+	* ``CHIP_ID`` - built only when ``SPI_CHIP_ID_CMD`` is defined. Reads a
+	  known ID register from a real device on the bus, for boards with no
+	  loopback: optionally sends ``SPI_CHIP_ID_INIT_TX`` (for example a soft
+	  reset), waits ``SPI_CHIP_ID_INIT_WAIT_US``, then sends
+	  ``SPI_CHIP_ID_CMD`` and compares the reply with ``SPI_CHIP_ID_EXPECTED``.
 	* ``ASYNC_IRQ``, ``MANUAL_ISR``, ``ABORT_IRQ`` - gated on ``SPI_HAS_IRQ``.
 	* ``ASYNC_DMA``, ``ABORT_DMA`` - gated on ``SPI_HAS_DMA``.
+	* ``TARGET`` - gated on ``SPI_HAS_TARGET``. A second controller is
+	  switched into target (slave) mode and receives bytes clocked from the
+	  initiator; needs board wiring.
 
 ``TIMER`` - counter advances; rate cross-checks against the uptime clock
 	* Always: ``BASIC`` (rate within tolerance).
@@ -141,6 +152,38 @@ Notes:
 * Other presets exist (``zed``, ``zc702``, ``zc706``, ``zcu102``, ``kcu105``
   ...); ``zed_{gic,intc,noirq}.xsa`` mirror this three-build split on a
   ZedBoard.
+
+Altera (Agilex 5, Nios V)
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The Altera build uses the ad9084_ebz ``nios_a5e`` HDL design and its
+generated Nios V BSP. Point ``ALTERA_BSP_DIR`` at that BSP and give the full
+compiler paths; see the :doc:`Altera build guide
+</build_guides/build_altera_cmake>` for the toolchain setup.
+
+.. code-block:: bash
+
+	T=<riscfree>/toolchain/riscv32-unknown-elf/bin/riscv32-unknown-elf
+	export ALTERA_BSP_DIR=<hdl>/projects/ad9084_ebz/nios_a5e/software/bsp
+	export CMAKE_C_COMPILER=$T-gcc CMAKE_CXX_COMPILER=$T-g++ \
+	    CMAKE_ASM_COMPILER=$T-gcc
+
+	cmake -G Ninja -B build/capi_selftest-loopback-altera \
+	    -DPROJECT_DEFCONFIG=capi_selftest/loopback.conf \
+	    -DPLATFORM=altera -DBOARD=altera \
+	    -DBOARD_CONFIG_FILE=altera_defconfig \
+	    -DCMAKE_TOOLCHAIN_FILE=$(pwd)/drivers/platform/altera/toolchain.cmake
+	cmake --build build/capi_selftest-loopback-altera --target capi_selftest
+
+Use ``capi_selftest/basic.conf`` and another build directory for the basic
+example. The design has no I2C and no memory-to-memory DMA, so
+``boards/*/altera.conf`` turns ``CAPI_I2C`` and ``CAPI_DMA`` off, and the
+loopback example leaves both groups out of its test list on Nios V.
+
+Program the ``.sof`` with ``quartus_pgm``, load ``build/capi_selftest.elf``
+with ``niosv-download -r -g``, and read the console with ``juart-terminal``.
+Reprogram the ``.sof`` before every run: a soft reset does not return the
+ADF4382 to its power-up state, which ``CHIP_ID`` relies on.
 
 Wiring - Cora Z7-07S
 --------------------
@@ -305,6 +348,46 @@ NVIC (IRQ/FIFO); DMA is memory-to-memory only.
 
 UART0 is the console only; the second (async) UART is not mapped, so the whole
 UART group skips.
+
+Wiring - Agilex 5 (ad9084_ebz nios_a5e)
+---------------------------------------
+
+No jumpers: every loopback is wired in the FPGA fabric of the ``nios_a5e``
+design. Bases and IRQ numbers come from the BSP ``system.h``.
+
+.. list-table::
+	:header-rows: 1
+	:widths: 16 26 58
+
+	* - Group
+	  - Peripheral
+	  - Strap / notes
+	* - GPIO
+	  - sys_gpio_out -> sys_gpio_in
+	  - Bits 16-20 are looped back in the fabric. Pin-loopback only
+	    (``GPIO_HAS_PORT_LOOPBACK`` 0). The output PIO has no readable latch,
+	    so the port write also drives bits 21-31 low; on this design that holds
+	    resetb/refclk_ready low, which is harmless for the test.
+	* - IRQ
+	  - Nios V internal controller
+	  - Reuses the GPIO loopback: sys_gpio_in raises IRQ 5 (level). Priorities
+	    and pending-clear are not supported by the controller.
+	* - SPI
+	  - sys_spi -> ADF4382 (CS0)
+	  - No MOSI-to-MISO loopback (``SPI_HAS_LOOPBACK`` 0), so only ``CHIP_ID``
+	    runs: soft reset (register 0x00 = 0x81), then read register 0x03 and
+	    expect 0x06. Mode, rate and bit order are fixed when the IP is
+	    generated. Polled; no IRQ or DMA.
+	* - Timer
+	  - sys_timer
+	  - Avalon interval timer, IRQ 4, counts down. Overflow IRQ only, no
+	    compare channel.
+	* - I2C / DMA
+	  - --
+	  - Not in the design; left out of the build.
+
+The JTAG UART is the console only; there is no second UART, so the whole UART
+group skips.
 
 How a test is skipped
 ---------------------
