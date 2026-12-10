@@ -117,6 +117,13 @@ void platform_gpio_irq_disarm(void);
 /**
  * @brief CAPI SPI config for external loopback.
  */
+/*
+ * Set to 0 on boards without a MOSI-to-MISO loopback: the loopback cases
+ * skip and only SPI_CHIP_ID_* (if defined) talks to a real device.
+ */
+#ifndef SPI_HAS_LOOPBACK
+#define SPI_HAS_LOOPBACK 1
+#endif /* SPI_HAS_LOOPBACK */
 extern struct capi_spi_config spi_controller_config;
 /**
  * @brief CAPI SPI device descriptor for the external loopback test.
