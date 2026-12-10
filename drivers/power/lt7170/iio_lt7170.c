@@ -268,24 +268,25 @@ static int lt7170_iio_read_raw(void *dev, char *buf, uint32_t len,
 	struct lt7170_iio_desc *iio_lt7170 = dev;
 	struct lt7170_dev *lt7170 = iio_lt7170->lt7170_dev;
 	int ret;
-	uint16_t value;
+	uint16_t word;
+	int32_t value;
 
 	switch (channel->address) {
 	case LT7170_IIO_VIN_CHAN:
-		ret = lt7170_read_word(lt7170, LT7170_READ_VIN, &value);
+		ret = lt7170_read_word(lt7170, LT7170_READ_VIN, &word);
 		break;
 	case LT7170_IIO_VOUT_CHAN:
-		ret = lt7170_read_word(lt7170, LT7170_READ_VOUT, &value);
+		ret = lt7170_read_word(lt7170, LT7170_READ_VOUT, &word);
 		break;
 	case LT7170_IIO_IOUT_CHAN:
-		ret = lt7170_read_word(lt7170, LT7170_READ_IOUT, &value);
+		ret = lt7170_read_word(lt7170, LT7170_READ_IOUT, &word);
 		break;
 	case LT7170_IIO_TEMP_CHAN:
 		ret = lt7170_read_word(lt7170, LT7170_READ_TEMPERATURE_1,
-				       &value);
+				       &word);
 		break;
 	case LT7170_IIO_VCC_CHAN:
-		ret = lt7170_read_word(lt7170, LT7170_MFR_READ_EXTVCC, &value);
+		ret = lt7170_read_word(lt7170, LT7170_MFR_READ_EXTVCC, &word);
 		break;
 	default:
 		return -EINVAL;
@@ -294,7 +295,9 @@ static int lt7170_iio_read_raw(void *dev, char *buf, uint32_t len,
 	if (ret)
 		return ret;
 
-	return iio_format_value(buf, len, IIO_VAL_INT, 1, (int32_t *)&value);
+	value = word;
+
+	return iio_format_value(buf, len, IIO_VAL_INT, 1, &value);
 }
 
 /**
