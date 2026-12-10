@@ -11,6 +11,7 @@
 #include <string.h>
 #include "capi_irq.h"
 #include "capi_spi.h"
+#include "capi_time.h"
 #include "parameters.h"
 #include "common_data.h"
 #include "test_framework.h"
@@ -929,6 +930,59 @@ static int spi_target(void)
 }
 #endif /* SPI_TARGET_OPS */
 
+#ifdef SPI_CHIP_ID_CMD
+/**
+ * @brief Read a known ID register from a real device on the bus.
+ *
+ * For boards with no MOSI-to-MISO loopback. Optionally sends
+ * SPI_CHIP_ID_INIT_TX first (for example a soft reset) and waits
+ * SPI_CHIP_ID_INIT_WAIT_US, then issues SPI_CHIP_ID_CMD as a read command
+ * and compares the reply with SPI_CHIP_ID_EXPECTED.
+ *
+ * @return 0 on pass, negative error code on failure.
+ */
+static int spi_chip_id(void)
+{
+	struct capi_spi_controller_handle *spi_handle = NULL;
+	struct capi_spi_device dev = spi_dev;
+	static const uint8_t cmd[] = SPI_CHIP_ID_CMD;
+	static const uint8_t expected[] = SPI_CHIP_ID_EXPECTED;
+	uint8_t rx[sizeof(expected)];
+	int ret;
+
+	TEST_SECTION("CHIP_ID");
+	ret = capi_spi_init(&spi_handle, &spi_controller_config);
+	TEST_ASSERT_EQ(ret, 0, "INIT");
+	dev.controller = spi_handle;
+
+#ifdef SPI_CHIP_ID_INIT_TX
+	static const uint8_t init_tx[] = SPI_CHIP_ID_INIT_TX;
+	struct capi_spi_transfer init = {
+		.tx_buf = init_tx,
+		.tx_size = sizeof(init_tx),
+	};
+	TEST_ASSERT_EQ(capi_spi_read_command(&dev, &init), 0, "INIT_WRITE");
+#ifdef SPI_CHIP_ID_INIT_WAIT_US
+	capi_wait_us(SPI_CHIP_ID_INIT_WAIT_US);
+#endif
+#endif /* SPI_CHIP_ID_INIT_TX */
+
+	memset(rx, 0, sizeof(rx));
+	struct capi_spi_transfer id = {
+		.tx_buf = cmd,
+		.rx_buf = rx,
+		.tx_size = sizeof(cmd),
+		.rx_size = sizeof(rx),
+	};
+	TEST_ASSERT_EQ(capi_spi_read_command(&dev, &id), 0, "READ");
+	TEST_ASSERT_EQ(memcmp(rx, expected, sizeof(expected)), 0, "ID_MATCH");
+
+	TEST_ASSERT_EQ(capi_spi_deinit(spi_handle), 0, "DEINIT");
+
+	return 0;
+}
+#endif /* SPI_CHIP_ID_CMD */
+
 /*
  * SPI_HAS_IRQ and SPI_HAS_DMA are independent availability flags from the
  * platform parameters.h. Each async/abort entry skips only when its own
@@ -940,16 +994,19 @@ static int spi_target(void)
  * TARGET needs a second controller + board wiring and is gated on SPI_HAS_TARGET.
  */
 static const struct test_case spi_subtests[] = {
-	{ "BASIC",      spi_basic,      false           },
-	{ "MODES",      spi_modes,      false           },
-	{ "LSB_FIRST",  spi_lsb_first,  false           },
-	{ "DATA",       spi_data,       false           },
-	{ "ASYNC_IRQ",  spi_async_irq,  !SPI_HAS_IRQ    },
-	{ "MANUAL_ISR", spi_manual_isr, !SPI_HAS_IRQ    },
-	{ "ABORT_IRQ",  spi_abort,      !SPI_HAS_IRQ    },
-	{ "ASYNC_DMA",  spi_async_dma,  !SPI_HAS_DMA    },
-	{ "ABORT_DMA",  spi_abort,      !SPI_HAS_DMA    },
-	{ "TARGET",     spi_target,     !SPI_HAS_TARGET },
+	{ "BASIC",      spi_basic,      !SPI_HAS_LOOPBACK },
+	{ "MODES",      spi_modes,      !SPI_HAS_LOOPBACK },
+	{ "LSB_FIRST",  spi_lsb_first,  !SPI_HAS_LOOPBACK },
+	{ "DATA",       spi_data,       !SPI_HAS_LOOPBACK },
+#ifdef SPI_CHIP_ID_CMD
+	{ "CHIP_ID",    spi_chip_id,    false             },
+#endif
+	{ "ASYNC_IRQ",  spi_async_irq,  !SPI_HAS_IRQ      },
+	{ "MANUAL_ISR", spi_manual_isr, !SPI_HAS_IRQ      },
+	{ "ABORT_IRQ",  spi_abort,      !SPI_HAS_IRQ      },
+	{ "ASYNC_DMA",  spi_async_dma,  !SPI_HAS_DMA      },
+	{ "ABORT_DMA",  spi_abort,      !SPI_HAS_DMA      },
+	{ "TARGET",     spi_target,     !SPI_HAS_TARGET   },
 };
 
 /**
