@@ -283,11 +283,15 @@ Build Command
 
 The Xilinx platform uses the CMake/Ninja build system via the ``no_os_build.py``
 helper script. Available variants: ``basic_example``, ``dma_example``,
-``iio_example``. Available boards: ``vpk180`` (Cortex-A72 APU) and
-``vpk180-r5`` (Cortex-R5F RPU).
+``iio_example``. Available board: ``vpk180``.
 
 The VPK180 runs no-OS on the Versal **Cortex-A72** application processor (APU),
-or on the **Cortex-R5F** real-time processor (RPU) via the ``vpk180-r5`` board.
+or on the **Cortex-R5F** real-time processor (RPU). The core is selected with
+``--target-cpu``:
+
+* no ``--target-cpu`` (default) or ``--target-cpu cortexa72``: Cortex-A72 #0
+* ``--target-cpu cortexr5``: Cortex-R5F #0
+
 A Xilinx XSA hardware handoff is required and is passed with ``--hardware``; the
 HDL design is ``ad9082_fmca_ebz`` (VPK180 variant). The Vitis 2025.1 Versal BSP
 is System-Device-Tree (SDT) flavored, which the project's ``CMakeLists.txt``
@@ -322,13 +326,17 @@ For toolchain setup and prerequisites, see the
       --project ad9082 --variant iio_example --board vpk180 \
       --hardware /path/to/ad9082_fmca_ebz_vpk180/system_top.xsa
 
-   # Build for the VPK180 RPU (Cortex-R5) -- same XSA; the vpk180-r5 board
-   # selects the R5 via XILINX_CPU=cortexr5
+   # Build for the VPK180 RPU (Cortex-R5) -- same board and XSA,
+   # only the target CPU changes
    python tools/scripts/no_os_build.py build \
-      --project ad9082 --variant basic_example --board vpk180-r5 \
-      --hardware /path/to/ad9082_fmca_ebz_vpk180/system_top.xsa
+      --project ad9082 --variant basic_example --board vpk180 \
+      --hardware /path/to/ad9082_fmca_ebz_vpk180/system_top.xsa \
+      --target-cpu cortexr5
 
-The built ELF is at ``build/ad9082-<variant>-<board>/build/ad9082.elf``. The
+The built ELF is at ``build/ad9082-<variant>-vpk180/build/ad9082.elf``, or
+``build/ad9082-<variant>-vpk180-cortexr5/build/ad9082.elf`` for the R5. The
+Cortex-A72 is the default; ``--target-cpu cortexa72`` selects it explicitly and
+builds the same image into ``build/ad9082-<variant>-vpk180-cortexa72``. The
 same XSA serves both cores: the Cortex-R5F (RPU) is already present in the
 Versal PS, so no separate bitstream is needed, and the R5 BSP links the app
 into DDR. The basic example prints which core it is running on
@@ -357,4 +365,4 @@ into DDR. The basic example prints which core it is running on
    The ``after 2000`` avoids a race where the APU target is not yet enumerated
    (it appears only once the PLM has booted it). For the RPU build, select the
    R5 instead (``targets -set -filter {name =~ "*Cortex-R5*#0*"}``) and download
-   ``build/ad9082-basic_example-vpk180-r5/build/ad9082.elf``.
+   ``build/ad9082-basic_example-vpk180-cortexr5/build/ad9082.elf``.
