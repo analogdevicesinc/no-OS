@@ -880,6 +880,30 @@ def create_ide_workspace(ws, hw_path, hw_file, manifest_path):
 
     vitis.dispose()
 
+    # Make the debugger use the same file paths as the rest of the IDE.
+    #
+    # The explorer, Go to Definition and the compile database all refer to a
+    # source by its path in the symlink tree. The debug adapter does not: when
+    # the path recorded in the debug info exists, it resolves symlinks and
+    # opens the real file, so each source ends up open twice and a breakpoint
+    # set in one of the two tabs is rejected ("No debug information for this
+    # source line").
+    #
+    # When the recorded path does not exist, the adapter applies the launch
+    # configuration's path map instead and opens the mapped path as it is. So
+    # record the sources under a prefix that exists nowhere, and map that
+    # prefix to the symlink tree in the launch configuration Vitis created for
+    # the app component (the one FLOW -> Debug uses).
+    tree = os.path.abspath(symlink_root)
+    debug_root = _map_debug_paths_to_tree(
+        os.path.join(out_dir, "app", "_ide", "launch.json"), tree)
+    if not debug_root:
+        # No launch configuration to patch: fall back to the real repository
+        # paths, which at least match the tabs the debugger opens.
+        log_warn("app launch configuration not found; breakpoints will only "
+                 "work in the source tabs opened by the debugger.")
+        debug_root = real_root
+
     # Patch UserConfig.cmake to:
     # 1. Replace USER_COMPILE_SOURCES with symlinked files (preserves tree structure)
     # 2. Add force-include flags for Kconfig-generated headers
@@ -899,20 +923,15 @@ def create_ide_workspace(ws, hw_path, hw_file, manifest_path):
 
         # Add force-include flags
         flags = [f"-include {h}" for h in force_includes]
-        # The app is compiled from the symlink tree, so its debug info would
-        # name the sources by their symlink paths. The debugger reports and
-        # opens the real files, and a breakpoint set there is then rejected
-        # ("No debug information for this source line"). Record the real
-        # repository paths instead.
-        # The trailing separators keep the mapping from matching a sibling
-        # directory whose name merely starts with the same characters. Map
-        # the resolved spelling of the tree as well, in case the build
-        # reaches the workspace through a symlink.
-        if real_root:
-            for tree in dict.fromkeys((os.path.abspath(symlink_root),
-                                       os.path.realpath(symlink_root))):
+        # Record the sources under debug_root (see above). The trailing
+        # separators keep the mapping from matching a sibling directory whose
+        # name merely starts with the same characters. Map the resolved
+        # spelling of the tree as well, in case the build reaches the
+        # workspace through a symlink.
+        if debug_root:
+            for prefix in dict.fromkeys((tree, os.path.realpath(symlink_root))):
                 flags.append(f"-fdebug-prefix-map="
-                             f"{tree}{os.sep}={real_root}{os.sep}")
+                             f"{prefix}{os.sep}={debug_root}{os.sep}")
         # One quoted string: the template concatenates the elements of this
         # variable without a separator, so a CMake list would glue the flags
         # together.
@@ -936,6 +955,34 @@ def create_ide_workspace(ws, hw_path, hw_file, manifest_path):
         print("INFO: Debug configuration (_ide/launch.json) staged in workspace.")
 
     print(f"INFO: IDE workspace ready: {out_dir}")
+
+
+def _map_debug_paths_to_tree(launch_json, tree):
+    """Map a virtual source prefix to ``tree`` in a Vitis launch.json.
+
+    Returns the prefix to record in the debug info, or None if the launch
+    configuration could not be updated.
+    """
+    import json
+
+    # Must not exist on the machine running the IDE, or the debug adapter
+    # would open it instead of applying the path map.
+    virtual_root = "/__no-os__"
+
+    try:
+        with open(launch_json, "r") as f:
+            launch = json.load(f)
+        configs = launch["configurations"]
+    except (OSError, ValueError, KeyError):
+        return None
+    if not configs or os.path.exists(virtual_root):
+        return None
+
+    for config in configs:
+        config["pathMap"] = [{"source": virtual_root, "destination": tree}]
+    with open(launch_json, "w") as f:
+        json.dump(launch, f, indent=2)
+    return virtual_root
 
 
 # ---------------------------------------------------------------------------
