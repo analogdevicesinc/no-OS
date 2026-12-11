@@ -114,6 +114,13 @@ For toolchain setup and prerequisites, see the
       --project hello_world --variant basic --board zcu102 \
       --hardware /path/to/system_top.xsa
 
+   # build for the VPK180 Cortex-R5 (RPU) instead of the default
+   # Cortex-A72; the same option applies to the ZynqMP R5
+   python tools/scripts/no_os_build.py build \
+      --project hello_world --variant basic --board vpk180 \
+      --hardware /path/to/system_top.xsa \
+      --target-cpu cortexr5
+
    # build and flash (requires a connected debug probe)
    python tools/scripts/no_os_build.py build \
       --project hello_world --variant basic --board zed \

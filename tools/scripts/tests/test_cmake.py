@@ -109,6 +109,14 @@ def test_harvest_compile_manifest(tmp_path):
     assert cmake.harvest_compile_manifest(tmp_path / "missing") is None
 
 
+def test_target_cpu(tmp_path, stub_cmake):
+    combo = dict(COMBO, target_cpu="cortexr5")
+    assert cmake.combo_build_dir(tmp_path, combo) == \
+        tmp_path / "alpha-basic-maxboard-cortexr5"
+    assert cmake.configure_command(tmp_path, combo)[-1] == \
+        "-DXILINX_CPU=cortexr5"
+
+
 def test_command_builders(tmp_path, stub_cmake):
     hw = tmp_path / "hw.xsa"
     assert cmake.configure_command(tmp_path, COMBO, fresh=True, probe="jlink",

@@ -168,6 +168,14 @@ the ``JTAG_CABLE_ID`` and/or ``TARGET_CPU`` cache variables at configure time:
           -DHARDWARE=path/to/system_top.xsa \
           -DJTAG_CABLE_ID=<id> -DTARGET_CPU=<cpu>
 
+On parts with more than one processor in the ``.xsa`` (Versal, ZynqMP), pass
+``--target-cpu <cpu>`` to ``no_os_build.py build`` (for example
+``--target-cpu cortexr5`` for the RPU). It builds for that core, flashes it,
+and puts the output in ``build/<project>-<variant>-<board>-<cpu>``. Without it,
+the first processor in the ``.xsa`` (the APU) is used. Selecting the APU
+explicitly (for example ``--target-cpu cortexa72`` on Versal) builds the same
+image, only in a ``-cortexa72`` build directory.
+
 For interactive debugging, open the project in the Vitis IDE by adding
 ``--open`` to the ``no_os_build.py build`` command. See
 :doc:`build_xilinx_vitis2025` for the steps.

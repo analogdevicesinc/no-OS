@@ -55,6 +55,11 @@ def list_cmd(project, variant, board):
 @click.option("--hardware", type=click.Path(dir_okay=False, path_type=str),
               help="Path to a Xilinx .xsa hardware file; passed to cmake as "
                    "-DHARDWARE=<abs path> (required for xilinx builds).")
+@click.option("--target-cpu", metavar="CPU",
+              help="Xilinx processor to build and flash for when the .xsa "
+                   "has several (e.g. cortexr5 on Versal or ZynqMP); sets "
+                   "-DXILINX_CPU=<CPU> and suffixes the build dir with it. "
+                   "Default: the first processor in the .xsa.")
 @click.option("--flash", is_flag=True,
               help="Flash the firmware after a successful build (requires --probe).")
 @click.option("--open", "open_ide_", is_flag=True,
@@ -63,7 +68,8 @@ def list_cmd(project, variant, board):
 @click.pass_context
 @translate_errors
 def build_cmd(ctx, project, variant, board, build_dir, jobs, clean, fresh,
-              dry_run, parallel, probe, hardware, flash, open_ide_):
+              dry_run, parallel, probe, hardware, target_cpu, flash,
+              open_ide_):
     """Configure and build project combinations.
 
     Every combination matching --project/--variant/--board is configured
@@ -73,6 +79,9 @@ def build_cmd(ctx, project, variant, board, build_dir, jobs, clean, fresh,
         raise click.UsageError("--flash requires --probe", ctx=ctx)
     root = get_app(ctx).repo_root
     combos = _matching(root, project, variant, board)
+    if target_cpu:
+        for c in combos:
+            c["target_cpu"] = target_cpu
     opts = BuildOptions(build_dir=build_dir, jobs=jobs, clean=clean,
                         fresh=fresh, dry_run=dry_run, parallel=parallel,
                         probe=probe, hardware=hardware, flash=flash)
