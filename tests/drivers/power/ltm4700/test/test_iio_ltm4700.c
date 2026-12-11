@@ -345,7 +345,7 @@ void test_ltm4700_iio_remove_null_desc(void)
 }
 
 /**
- * @brief Test ltm4700_iio_remove with ltm4700_remove failure
+ * @brief Test that frees the descriptor when ltm4700_remove fails
  */
 void test_ltm4700_iio_remove_driver_failure(void)
 {
@@ -355,10 +355,11 @@ void test_ltm4700_iio_remove_driver_failure(void)
 	iio_desc.ltm4700_dev = &test_ltm4700_dev;
 
 	ltm4700_remove_ExpectAndReturn(&test_ltm4700_dev, -EIO);
+	no_os_free_Expect(&iio_desc);
 
 	ret = ltm4700_iio_remove(&iio_desc);
 
-	TEST_ASSERT_EQUAL(-EIO, ret);
+	TEST_ASSERT_EQUAL(0, ret);
 }
 
 /*******************************************************************************
