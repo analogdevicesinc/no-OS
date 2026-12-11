@@ -5,7 +5,7 @@
 ********************************************************************************
  * Copyright (c) 2022-2026 Analog Devices, Inc.
  *
- * SPDX-License-Identifier: BSD-3-Clause
+ * SPDX-License-Identifier: BSD-2-Clause
 *******************************************************************************/
 
 #include "no_os_util.h"
@@ -13,6 +13,8 @@
 #include "no_os_alloc.h"
 #include "pico_gpio.h"
 #include "hardware/gpio.h"
+
+// TEST - modified identifier
 
 /**
  * @brief Prepare the GPIO descriptor.
