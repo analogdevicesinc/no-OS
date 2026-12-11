@@ -799,7 +799,6 @@ int lt7170_iio_remove(struct lt7170_iio_desc *iio_desc)
 	if (!iio_desc)
 		return -ENODEV;
 
-	no_os_free(iio_desc->iio_dev->channels);
 	lt7170_remove(iio_desc->lt7170_dev);
 	no_os_free(iio_desc);
 
