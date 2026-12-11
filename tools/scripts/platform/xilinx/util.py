@@ -85,17 +85,25 @@ PS_DICT = {
 
 
 def _get_processor(hw_design, target):
-    """Get processor name from hardware design, optionally filtered by target."""
+    """Get processor name from hardware design, optionally filtered by target.
+
+    With a target, return the first cell whose name contains it, or exit
+    with an error listing the available cells if none does. Without one,
+    return the first cell.
+    """
     cells = hw_design.get_cells(hierarchical='true',
                                 filter='IP_TYPE==PROCESSOR')
     if not cells:
         return "0"
 
-    if len(cells) > 1 and target:
+    if target:
         for cell in cells:
             if target in str(cell):
                 return str(cell)
-        print(f"Warning: Target cpu '{target}' unavailable")
+        names = ", ".join(str(c) for c in cells)
+        print(f"Target cpu '{target}' not found in the XSA; "
+              f"available: {names}", file=sys.stderr)
+        sys.exit(1)
 
     return str(cells[0])
 
@@ -1405,7 +1413,7 @@ def upload(hw_path, hw_file, binary, target, fsbl_file, jtagtarget):
     """Upload ELF to target via JTAG.
 
     Supports: ZynqMP (cortexa53), Zynq-7000 (cortexa9),
-    Cortex-R5, MicroBlaze, Versal (cortexa72).
+    MicroBlaze, Versal (cortexa72, cortexr5).
     """
     import xsdb
 
@@ -1414,6 +1422,13 @@ def upload(hw_path, hw_file, binary, target, fsbl_file, jtagtarget):
     with open(arch_file, "r") as f:
         cpu = f.read().strip()
     print(f"INFO: Upload target: {cpu}")
+
+    # Refuse unsupported cores (e.g. the ZynqMP Cortex-R5) before touching
+    # the board, not after the bitstream and PS init have run.
+    if cpu not in PS_DICT:
+        print(f"ERROR: --flash does not support '{cpu}' yet",
+              file=sys.stderr)
+        sys.exit(1)
 
     session = xsdb.start_debug_session()
 
@@ -1498,7 +1513,7 @@ exit
 
 def _upload_standard(session, hw_path, hw_file, cpu, binary,
                      fsbl_file, jtagtarget):
-    """Upload flow for Zynq-7000, ZynqMP, Cortex-R5, MicroBlaze."""
+    """Upload flow for Zynq-7000, ZynqMP (Cortex-A53), MicroBlaze."""
     _connect_session(session)
     time.sleep(3)
 
