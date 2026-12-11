@@ -48,6 +48,8 @@ def __getattr__(name):
 def combo_build_dir(build_dir_base, combo):
     """Return the build directory path for a given combination."""
     name = f"{combo['project']}-{combo['variant']}-{combo['board']}"
+    if combo.get("target_cpu"):
+        name += f"-{combo['target_cpu']}"
     return Path(build_dir_base) / name
 
 
@@ -238,6 +240,8 @@ def configure_command(build_dir, combo, fresh=False, probe=None, hardware=None):
         cmd.append(f"-DPROBE={probe}")
     if hardware:
         cmd.append(f"-DHARDWARE={Path(hardware).resolve()}")
+    if combo.get("target_cpu"):
+        cmd.append(f"-DXILINX_CPU={combo['target_cpu']}")
     return cmd
 
 
