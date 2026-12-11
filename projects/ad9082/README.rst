@@ -344,15 +344,35 @@ into DDR. The basic example prints which core it is running on
 
 .. note::
 
-   Versal is configured with a PDI over JTAG, not a ZynqMP FSBL, so the
-   ``--probe openocd --flash`` download path (FSBL/ZynqMP only) does not apply
-   here. Program the device and load the ELF with ``xsct``: extract the
-   ``system_top.pdi`` from the XSA (it is a zip), then program the PDI, reset the
-   APU and download the ELF:
+   Versal boots from a PDI over JTAG, not a ZynqMP FSBL. ``--flash`` handles
+   this: it programs the ``system_top.pdi`` from the XSA, resets the selected
+   core (Cortex-A72 #0, or Cortex-R5 #0 with ``--target-cpu cortexr5``) and downloads the
+   ELF. ``--flash`` needs a ``--probe`` value, which the Xilinx JTAG flow
+   ignores:
 
    .. code-block:: bash
 
-      # Wait a few seconds after power-on for VADJ_FMC to come up, then:
+      # In the shell where Vitis was sourced (see above). Wait a few seconds
+      # after power-on for VADJ_FMC to come up, then flash the Cortex-A72
+      # (default core):
+      python tools/scripts/no_os_build.py build \
+         --project ad9082 --variant basic_example --board vpk180 \
+         --hardware /path/to/ad9082_fmca_ebz_vpk180/system_top.xsa \
+         --probe openocd --flash
+
+      # Same for the Cortex-R5F (RPU): add --target-cpu cortexr5
+      python tools/scripts/no_os_build.py build \
+         --project ad9082 --variant basic_example --board vpk180 \
+         --hardware /path/to/ad9082_fmca_ebz_vpk180/system_top.xsa \
+         --target-cpu cortexr5 --probe openocd --flash
+
+   The PDI is programmed with ``vivado_lab`` when it is on ``PATH`` and with
+   ``xsdb`` otherwise. To run the steps by hand instead, extract the
+   ``system_top.pdi`` from the XSA (it is a zip), then program the PDI, reset
+   the APU and download the ELF with ``xsct``:
+
+   .. code-block:: bash
+
       xsct -eval '
         connect
         device program /path/to/system_top.pdi
@@ -363,6 +383,20 @@ into DDR. The basic example prints which core it is running on
         con'
 
    The ``after 2000`` avoids a race where the APU target is not yet enumerated
-   (it appears only once the PLM has booted it). For the RPU build, select the
-   R5 instead (``targets -set -filter {name =~ "*Cortex-R5*#0*"}``) and download
-   ``build/ad9082-basic_example-vpk180-cortexr5/build/ad9082.elf``.
+   (it appears only once the PLM has booted it).
+
+   For the RPU build, a processor reset of the R5 is refused: the PDI leaves
+   the RPU cluster in reset. Reset the cores from the RPU target instead, which
+   releases them stopped, then select the R5 and download its ELF:
+
+   .. code-block:: bash
+
+      xsct -eval '
+        connect
+        device program /path/to/system_top.pdi
+        after 2000
+        targets -set -filter {name =~ "RPU*"}
+        rst -cores
+        targets -set -filter {name =~ "*Cortex-R5*#0*"}
+        dow build/ad9082-basic_example-vpk180-cortexr5/build/ad9082.elf
+        con'
