@@ -111,7 +111,7 @@ jobs:
           files: |
             **.h
       - name: Include guards check
-        uses: analogdevicesinc/shared-actions/include-guards-checker@include-guards-checker-v1.0.0
+        uses: analogdevicesinc/shared-actions/include-guards-checker@include-guards-checker-v1.1.0
         with:
           workspace: ${{ github.workspace }}
           files: ${{ steps.changed-header-files.outputs.all_changed_files }}
