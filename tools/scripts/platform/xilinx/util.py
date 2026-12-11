@@ -838,21 +838,31 @@ def create_ide_workspace(ws, hw_path, hw_file, manifest_path):
                 if fname.endswith(('.h', '.hpp')):
                     all_files.append(os.path.join(inc_dir, fname))
 
-    # Create symlinks preserving relative paths from repo root
+    # Create symlinks preserving relative paths from repo root.
+    #
+    # Compare resolved paths: when the checkout is reached through a symlink,
+    # CMake records the sources under the path the shell was in, while
+    # repo_root is the resolved one. A plain prefix test would then treat every
+    # source as external.
+    real_root = os.path.realpath(repo_root) if repo_root else ""
+    # Files outside the repo (e.g. BSP headers) go flat under _external/. It
+    # is kept out of the no-os tree so the debug path mapping below, which
+    # points that tree at the repository, does not apply to them.
+    external_root = os.path.join(app_src_dir, "_external")
     symlinked = []
     for src in all_files:
         if not os.path.exists(src):
             continue
-        if repo_root and src.startswith(repo_root):
-            rel = os.path.relpath(src, repo_root)
+        real_src = os.path.realpath(src)
+        if real_root and real_src.startswith(real_root + os.sep):
+            link_path = os.path.join(symlink_root,
+                                     os.path.relpath(real_src, real_root))
         else:
-            # Files outside repo (e.g., BSP headers) go flat under _external/
-            rel = os.path.join("_external", os.path.basename(src))
-        link_path = os.path.join(symlink_root, rel)
+            link_path = os.path.join(external_root, os.path.basename(src))
         os.makedirs(os.path.dirname(link_path), exist_ok=True)
-        if os.path.exists(link_path):
+        if os.path.lexists(link_path):
             os.remove(link_path)
-        os.symlink(src, link_path)
+        os.symlink(real_src, link_path)
         symlinked.append(os.path.relpath(link_path, app_src_dir))
 
     print(f"INFO: Created {len(symlinked)} symlinks in {symlink_root}")
@@ -894,9 +904,15 @@ def create_ide_workspace(ws, hw_path, hw_file, manifest_path):
         # opens the real files, and a breakpoint set there is then rejected
         # ("No debug information for this source line"). Record the real
         # repository paths instead.
-        if repo_root:
-            flags.append(f"-fdebug-prefix-map="
-                         f"{os.path.abspath(symlink_root)}={repo_root}")
+        # The trailing separators keep the mapping from matching a sibling
+        # directory whose name merely starts with the same characters. Map
+        # the resolved spelling of the tree as well, in case the build
+        # reaches the workspace through a symlink.
+        if real_root:
+            for tree in dict.fromkeys((os.path.abspath(symlink_root),
+                                       os.path.realpath(symlink_root))):
+                flags.append(f"-fdebug-prefix-map="
+                             f"{tree}{os.sep}={real_root}{os.sep}")
         # One quoted string: the template concatenates the elements of this
         # variable without a separator, so a CMake list would glue the flags
         # together.
