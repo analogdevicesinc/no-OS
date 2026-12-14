@@ -2696,6 +2696,105 @@ static int adin1110_queue_rx(struct adin1110_desc *desc,
 }
 
 /**
+ * @brief Run the frame datapath once: retire finished transfers, reporting
+ *        their buffers through the callbacks, and start the next ones.
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_poll(struct adin1110_desc *desc)
+{
+	int ret;
+
+	if (!desc)
+		return -EINVAL;
+	if (desc->ongoing_transfer) {
+		adin1110_service_defer(desc);
+		return 0;
+	}
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
+#if defined(CONFIG_OA_TC6)
+	if (desc->oa_tc6_spi)
+		ret = adin1110_oa_poll(desc);
+	else
+#endif
+		ret = adin1110_std_spi_poll(desc);
+
+	adin1110_record_error(desc, ret);
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Check whether a datapath DMA transfer is still in flight, so the
+ *        caller can sleep until its completion interrupt.
+ * @param desc - the device descriptor
+ * @return true if a transfer is in flight
+ */
+bool adin1110_xfer_in_flight(struct adin1110_desc *desc)
+{
+#if defined(CONFIG_OA_TC6)
+	if (desc->oa_tc6_spi)
+		return desc->oa_desc->async_state == OA_ASYNC_DATA_PENDING &&
+		       !desc->oa_desc->async_xfer_done;
+#endif
+
+	return desc->std_spi.xfer != ADIN1110_STD_SPI_XFER_NONE && !desc->std_spi.xfer_done;
+}
+
+/**
+ * @brief Copy a frame into a free TX frame and queue it (Generic SPI async
+ *        mode). The caller's buffer is only read and can be reused on return.
+ * @param desc - the device descriptor
+ * @param port - the port for the frame to be transmitted on.
+ * @param eth_buff - the frame to be transmitted.
+ * @param egress_capt - TTSCx register pair for the egress time stamp
+ * @param flood - ADIN2111: write it to port 1, then port 2; port is ignored
+ * @return 0 in case of success, -ENOBUFS if no TX frame is free, negative
+ *         error code otherwise
+ */
+static int adin1110_std_spi_write_fifo_async(struct adin1110_desc *desc,
+		uint32_t port,
+		struct adin1110_eth_buff *eth_buff,
+		enum adin1110_mac_egress_capture egress_capt, bool flood)
+{
+	struct adin1110_std_spi *std_spi_desc = &desc->std_spi;
+	struct adin1110_eth_buff *eth_buf;
+	struct adin1110_frame *frame;
+	int ret;
+
+	if (eth_buff->len < ADIN1110_ETH_HDR_LEN)
+		return -EINVAL;
+
+	if (eth_buff->len > ADIN1110_ETH_MAX_LEN)
+		return -EMSGSIZE;
+
+	if (adin1110_queue_remove(&std_spi_desc->tx_available_q, &frame) < 0)
+		return -ENOBUFS;
+
+	eth_buf = &frame->eth_buf;
+	memcpy(frame->data, (void *)&eth_buff->mac_dest[0], ADIN1110_ETH_HDR_LEN);
+	memcpy(&frame->data[ADIN1110_ETH_HDR_LEN], eth_buff->payload,
+	       eth_buff->len - ADIN1110_ETH_HDR_LEN);
+	memcpy((void *)&eth_buf->mac_dest[0], frame->data, ADIN1110_ETH_HDR_LEN);
+	eth_buf->len = eth_buff->len;
+	eth_buf->port = flood ? ADIN2111_PORT_1 : port;
+	eth_buf->prio = false;
+	eth_buf->timestamp_valid = false;
+	eth_buf->fcs_error = false;
+	frame->egress_capt = egress_capt;
+	frame->tx_ports_left = flood ? 2 : 1;
+
+	ret = adin1110_std_spi_queue_tx(desc, frame);
+	if (ret)
+		adin1110_queue_add(&std_spi_desc->tx_available_q, &frame);
+
+	return ret;
+}
+
+/**
  * @brief Write a frame to the TX FIFO.
  * @param desc - the device descriptor
  * @param port - the port for the frame to be transmitted on.
