@@ -417,25 +417,26 @@ static int adin1110_standard_spi_reg_write(struct adin1110_desc *desc,
 {
 	uint32_t header_len = ADIN1110_WR_HDR_SIZE;
 	uint32_t len = ADIN1110_WR_FRAME_SIZE;
+	uint8_t *buf = desc->ctrl_buf;
 
 	addr &= ADIN1110_ADDR_MASK;
 	addr |= ADIN1110_CD_MASK | ADIN1110_RW_MASK;
-	no_os_put_unaligned_be16(addr, desc->data);
+	no_os_put_unaligned_be16(addr, buf);
 
 	if (desc->append_crc) {
-		desc->data[2] = no_os_crc8(_crc_table, desc->data, 2, 0);
+		buf[2] = no_os_crc8(_crc_table, buf, 2, 0);
 		header_len++;
 		len++;
 	}
 
-	no_os_put_unaligned_be32(data, &desc->data[header_len]);
+	no_os_put_unaligned_be32(data, &buf[header_len]);
 	if (desc->append_crc) {
-		desc->data[header_len + ADIN1110_REG_LEN] =
-			no_os_crc8(_crc_table, &desc->data[header_len], ADIN1110_REG_LEN, 0);
+		buf[header_len + ADIN1110_REG_LEN] =
+			no_os_crc8(_crc_table, &buf[header_len], ADIN1110_REG_LEN, 0);
 		len++;
 	}
 
-	return adin1110_spi_xfer(desc, len);
+	return adin1110_spi_xfer(desc, buf, len);
 }
 
 /**
@@ -557,6 +558,10 @@ int adin1110_queue_remove(struct adin1110_queue *q, void *entry)
  */
 int adin1110_reg_write(struct adin1110_desc *desc, uint16_t addr, uint32_t data)
 {
+	int ret = adin1110_access_begin(desc);
+
+	if (ret)
+		return ret;
 #if defined(CONFIG_OA_TC6)
 	if (desc->oa_tc6_spi) {
 		uint8_t mms = 0;
@@ -564,11 +569,14 @@ int adin1110_reg_write(struct adin1110_desc *desc, uint16_t addr, uint32_t data)
 		if (addr >= 0x30)
 			mms = 1;
 
-		return oa_tc6_reg_write(desc->oa_desc, OA_MMS_REG(mms, addr), data);
+		ret = oa_tc6_reg_write(desc->oa_desc, OA_MMS_REG(mms, addr), data);
+		adin1110_access_end(desc);
+		return ret;
 	}
 #endif
-
-	return adin1110_standard_spi_reg_write(desc, addr, data);
+	ret = adin1110_standard_spi_reg_write(desc, addr, data);
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
@@ -585,33 +593,34 @@ static int adin1110_standard_spi_reg_read(struct adin1110_desc *desc,
 	uint8_t recv_crc;
 	uint32_t header_len = ADIN1110_RD_HEADER_LEN;
 	uint32_t len = ADIN1110_REG_LEN;
+	uint8_t *buf = desc->ctrl_buf;
 	int ret;
 
-	no_os_put_unaligned_be16(addr, &desc->data[0]);
-	desc->data[0] |= ADIN1110_SPI_CD;
-	desc->data[2] = 0x0;
+	no_os_put_unaligned_be16(addr, &buf[0]);
+	buf[0] |= ADIN1110_SPI_CD;
+	buf[2] = 0x0;
 
 	if (desc->append_crc) {
 		len += ADIN1110_CRC_LEN;
-		desc->data[2] = no_os_crc8(_crc_table, desc->data, 2, 0);
-		desc->data[3] = 0x0;
+		buf[2] = no_os_crc8(_crc_table, buf, 2, 0);
+		buf[3] = 0x0;
 		header_len++;
 	}
 
 	len += header_len;
-	ret = adin1110_spi_xfer(desc, len);
+	ret = adin1110_spi_xfer(desc, buf, len);
 	if (ret)
 		return ret;
 
 	if (desc->append_crc) {
-		crc = no_os_crc8(_crc_table, &desc->data[header_len], 4, 0);
-		recv_crc = desc->data[header_len + ADIN1110_REG_LEN];
+		crc = no_os_crc8(_crc_table, &buf[header_len], 4, 0);
+		recv_crc = buf[header_len + ADIN1110_REG_LEN];
 
 		if (crc != recv_crc)
 			return -EINVAL;
 	}
 
-	*data = no_os_get_unaligned_be32(&desc->data[header_len]);
+	*data = no_os_get_unaligned_be32(&buf[header_len]);
 
 	return 0;
 }
@@ -625,6 +634,12 @@ static int adin1110_standard_spi_reg_read(struct adin1110_desc *desc,
  */
 int adin1110_reg_read(struct adin1110_desc *desc, uint16_t addr, uint32_t *data)
 {
+	int ret;
+
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
 #if defined(CONFIG_OA_TC6)
 	if (desc->oa_tc6_spi) {
 		uint8_t mms = 0;
@@ -632,11 +647,14 @@ int adin1110_reg_read(struct adin1110_desc *desc, uint16_t addr, uint32_t *data)
 		if (addr >= 0x30)
 			mms = 1;
 
-		return oa_tc6_reg_read(desc->oa_desc, OA_MMS_REG(mms, addr), data);
+		ret = oa_tc6_reg_read(desc->oa_desc, OA_MMS_REG(mms, addr), data);
+		adin1110_access_end(desc);
+		return ret;
 	}
 #endif
-
-	return adin1110_standard_spi_reg_read(desc, addr, data);
+	ret = adin1110_standard_spi_reg_read(desc, addr, data);
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
