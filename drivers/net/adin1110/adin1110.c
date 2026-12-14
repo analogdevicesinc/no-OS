@@ -1216,6 +1216,102 @@ static void adin1110_std_spi_init(struct adin1110_desc *desc)
 }
 
 /**
+ * @brief Start a FIFO burst over non-blocking DMA.
+ * @param desc - the device descriptor
+ * @param xfer_type - RX or TX burst
+ * @param tx - MOSI buffer
+ * @param rx - MISO buffer
+ * @param len - number of bytes
+ * @return 0 in case of success, negative error code otherwise. On error the
+ *         burst is marked done with an error, for adin1110_std_spi_complete().
+ */
+static int adin1110_std_spi_burst(struct adin1110_desc *desc,
+			       enum adin1110_std_spi_xfer xfer_type, uint8_t *tx,
+			       uint8_t *rx, uint32_t len)
+{
+	struct adin1110_std_spi *std_spi = &desc->std_spi;
+	int ret;
+
+	std_spi->spi_xfer.tx_buf = tx;
+	std_spi->spi_xfer.rx_buf = rx;
+	std_spi->spi_xfer.tx_size = len;
+	std_spi->spi_xfer.rx_size = len;
+	std_spi->xfer_error = false;
+	std_spi->xfer_done = false;
+	std_spi->xfer = xfer_type;
+
+	if (std_spi->dma) {
+		ret = capi_spi_transceive_async(desc->comm_desc, &std_spi->spi_xfer);
+		if (!ret)
+			return 0;
+	} else {
+		ret = capi_spi_transceive(desc->comm_desc, &std_spi->spi_xfer);
+	}
+
+	if (ret)
+		std_spi->xfer_error = true;
+
+	std_spi->xfer_done = true;
+
+	return ret;
+}
+
+/**
+ * @brief Report a frame event to its application callback.
+ * @param desc - the device descriptor
+ * @param event - TX/RX done or error
+ * @param eth_buf - the frame
+ */
+static void adin1110_frame_notify(struct adin1110_desc *desc,
+				  enum adin1110_event event,
+				  struct adin1110_eth_buff *eth_buf)
+{
+	if (desc->std_spi.cb[event])
+		desc->std_spi.cb[event](desc->std_spi.cb_arg[event], event, eth_buf);
+}
+
+/**
+ * @brief Report a written TX frame, then return it to the free TX frames.
+ * @param desc - the device descriptor
+ * @param frame - the TX frame
+ */
+static void adin1110_tx_queue_done(struct adin1110_desc *desc,
+				   struct adin1110_frame *frame)
+{
+	if (frame->has_xfer_error)
+		adin1110_record_error(desc, -EIO);
+
+	adin1110_frame_notify(desc, frame->has_xfer_error ? ADIN1110_EVT_TX_ERROR :
+			      ADIN1110_EVT_TX_DONE, &frame->eth_buf);
+	adin1110_queue_add(&desc->std_spi.tx_available_q, &frame);
+}
+
+/**
+ * @brief Report a received RX frame, then queue it for adin1110_read_fifo(),
+ *        which also gives a failed one back to the RX queue.
+ * @param desc - the device descriptor
+ * @param frame - the RX frame
+ */
+static void adin1110_rx_queue_done(struct adin1110_desc *desc,
+				   struct adin1110_frame *frame)
+{
+	struct adin1110_std_spi *std_spi_desc = &desc->std_spi;
+	uint32_t port = frame->eth_buf.port;
+
+	if (frame->has_xfer_error) {
+		std_spi_desc->rx_errors++;
+		adin1110_record_error(desc, -EIO);
+	}
+
+	adin1110_frame_notify(desc, frame->has_xfer_error ? ADIN1110_EVT_RX_ERROR :
+			      ADIN1110_EVT_RX_DONE, &frame->eth_buf);
+
+	adin1110_queue_add(adin1110_is_in_rx_hp_queue(desc, frame) ?
+			   &std_spi_desc->rx_hp_received_q[port] :
+			   &std_spi_desc->rx_received_q[port], &frame);
+}
+
+/**
  * @brief Notify the driver that the device asserted its interrupt line.
  *
  * Safe to call from an ISR. In OPEN Alliance mode the next datapath poll
