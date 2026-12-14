@@ -2213,11 +2213,145 @@ static int adin1110_oa_poll(struct adin1110_desc *desc)
 	} else {
 		ret = oa_tc6_thread(desc->oa_desc);
 	}
+
 	if (!ret)
 		adin1110_oa_poll_link(desc);
+
 	if (!ret)
 		adin1110_oa_poll_ts(desc);
+
 	return ret;
+}
+
+/**
+ * @brief Take the receive timestamp the MAC-PHY put in front of an OA frame
+ *        (footer RTSA). Its width is the one set by adin1110_ts_enable().
+ * @param desc - the device descriptor
+ * @param rx_buf - the received OA frame
+ * @param ts_valid - set if a timestamp was found and its parity (RTSP) is right
+ * @param ts - nanoseconds, or the whole 32-bit timestamp
+ * @param ts_ext - seconds of a 64-bit 1588 timestamp
+ * @return the timestamp width, where the frame starts in slot->data
+ */
+static uint32_t adin1110_oa_rx_ts(struct adin1110_desc *desc,
+				  const struct oa_tc6_frame_buffer *rx_buf,
+				  bool *ts_valid, uint32_t *ts, uint32_t *ts_ext)
+{
+	uint32_t ts_len = desc->std_spi.ts_width;
+	*ts_valid = false;
+	*ts = 0;
+	*ts_ext = 0;
+
+	if (!rx_buf->rtsa || !ts_len || rx_buf->len < ts_len + ADIN1110_ETH_HDR_LEN)
+		return 0;
+
+	if (ts_len == ADIN1110_RX_TS_MAX_LEN) {
+		/* 64-bit 1588: seconds, then nanoseconds */
+		*ts_ext = no_os_get_unaligned_be32((uint8_t *)rx_buf->data);
+		*ts = no_os_get_unaligned_be32((uint8_t *)&rx_buf->data[4]);
+	} else {
+		*ts = no_os_get_unaligned_be32((uint8_t *)rx_buf->data);
+	}
+	*ts_valid = adin1110_ts_parity_ok(rx_buf->data, ts_len, rx_buf->rtsp);
+
+	return ts_len;
+}
+
+/**
+ * @brief Copy received OA frames, in order, into the queued RX frames and
+ *        report them as RX done.
+ * @param desc - the device descriptor.
+ */
+static void adin1110_oa_rx_deliver(struct adin1110_desc *desc)
+{
+	struct adin1110_std_spi *std_spi_desc = &desc->std_spi;
+	struct adin1110_frame *frame;
+	struct adin1110_eth_buff *eth_buf;
+	struct oa_tc6_frame_buffer *slot;
+	uint32_t off;
+
+	while (!adin1110_queue_empty(&std_spi_desc->rx_empty_q) &&
+	       !oa_tc6_get_rx_frame(desc->oa_desc, &slot)) {
+		adin1110_queue_remove(&std_spi_desc->rx_empty_q, &frame);
+		eth_buf = &frame->eth_buf;
+		off = adin1110_oa_rx_ts(desc, slot, &eth_buf->timestamp_valid,
+					&eth_buf->timestamp, &eth_buf->timestamp_ext);
+		eth_buf->len = no_os_min(slot->len - off, (uint32_t)ADIN1110_FRAME_BUFF_SIZE);
+		memcpy(frame->data, &slot->data[off], eth_buf->len);
+		eth_buf->payload = &frame->data[ADIN1110_ETH_HDR_LEN];
+		eth_buf->port = slot->vs & 0x1;
+		eth_buf->prio = false;
+		eth_buf->fcs_error = false;
+		frame->has_xfer_error = false;
+		if (eth_buf->len >= ADIN1110_ETH_HDR_LEN) {
+			memcpy((void *)&eth_buf->mac_dest[0], frame->data,
+			       ADIN1110_ETH_HDR_LEN);
+			dynamic_table_learn(desc, eth_buf->mac_source, eth_buf->port);
+		}
+		oa_tc6_put_rx_frame(desc->oa_desc, slot);
+		adin1110_frame_notify(desc, ADIN1110_EVT_RX_DONE, eth_buf);
+	}
+}
+
+/**
+ * @brief Report the OA frames the MAC-PHY took since the last report as TX
+ *        done, oldest first.
+ * @param desc - the device descriptor.
+ */
+static void adin1110_oa_tx_report(struct adin1110_desc *desc)
+{
+	struct adin1110_eth_buff *eth_buf = desc->oa_tx_report;
+	struct adin1110_oa_tx_info info;
+	struct oa_tc6_stats stats;
+
+	oa_tc6_get_stats(desc->oa_desc, &stats);
+
+	/* The single OA TX queue retires frames in submit order */
+	while (desc->oa_tx_frames < stats.tx_frames &&
+	       adin1110_queue_remove(&desc->oa_tx_q, &info) >= 0) {
+		desc->oa_tx_frames++;
+		if (!info.report_tx_done)
+			continue;
+
+		eth_buf->len = info.len;
+		eth_buf->port = info.port;
+		adin1110_frame_notify(desc, ADIN1110_EVT_TX_DONE, eth_buf);
+	}
+
+	if (adin1110_queue_empty(&desc->oa_tx_q))
+		desc->oa_tx_frames = stats.tx_frames;
+}
+
+/**
+ * @brief oa_tc6 event callback: runs from the OA datapath poll.
+ * @param event - the oa_tc6 event
+ * @param detail - the error detail, for error events, otherwise NULL
+ * @param arg - the device descriptor
+ */
+static void adin1110_oa_event_cb(enum oa_tc6_event event, void *detail,
+				 void *arg)
+{
+	struct adin1110_desc *desc = arg;
+
+	if (event == OA_TC6_EVENT_TX)
+		adin1110_oa_tx_report(desc);
+	else if (event == OA_TC6_EVENT_RX)
+		adin1110_oa_rx_deliver(desc);
+	else if (detail) {
+		struct oa_tc6_error_detail *status = detail;
+
+		adin1110_record_error(desc, -EIO);
+		desc->std_spi.status.status0 = status->status0;
+		desc->std_spi.status.status1 = status->status1;
+		adin1110_notify_status(desc, ADIN1110_EVT_STATUS);
+	} else if (event == OA_TC6_EVENT_ERROR ||
+		   event == OA_TC6_EVENT_ERR_RX_PARITY ||
+		   event == OA_TC6_EVENT_ERR_RX_FRAME_DROP || event == OA_TC6_EVENT_RESET) {
+		adin1110_record_error(desc, -EIO);
+		desc->std_spi.status.status0 = 0;
+		desc->std_spi.status.status1 = 0;
+		adin1110_notify_status(desc, ADIN1110_EVT_STATUS);
+	}
 }
 #endif
 
