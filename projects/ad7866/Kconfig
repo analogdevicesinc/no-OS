@@ -1,0 +1,24 @@
+menu "ad7866 Configuration"
+
+choice AD7866_EXAMPLE
+	prompt "Example variant"
+	default AD7866_BASIC_EXAMPLE
+
+config AD7866_BASIC_EXAMPLE
+	bool "Basic example"
+
+config AD7866_IIO_EXAMPLE
+	bool "IIO example"
+	depends on IIO
+
+endchoice
+
+config AD7866_A0_WIRED
+	bool "A0 pin of the EVAL-CN0368-SDPZ wired to D3"
+	default n
+	help
+	  The A0 pin is not on the J3 header of the EVAL-CN0368-SDPZ. When it
+	  is not wired, A0 stays low and only the channels VA1 and VB1 can be
+	  read. Wire the A0 test point to D3 to read VA2 and VB2 as well.
+
+endmenu
