@@ -1350,6 +1350,107 @@ static void adin1110_decode_rx_timestamp(struct adin1110_eth_buff *eth_buff,
 }
 
 /**
+ * @brief Decode the frame header and time stamp of a received frame and set
+ *        its length, leaving the frame at data[0].
+ *
+ * The RX burst was started rx_ts_len bytes early, so the frame header and a
+ * time stamp of the expected width land in the header room in front of
+ * data[0]:  hdr[] = ... | frame header (2) | time stamp (rx_ts_len) | data[0] = frame
+ * Frames queued in the FIFO before adin1110_ts_enable() changed FTSE may not
+ * match that width; they are moved to data[0].
+ * @param desc - the device descriptor
+ * @param frame - the received frame
+ */
+static void adin1110_std_spi_rx_parse(struct adin1110_desc *desc,
+				      struct adin1110_frame *frame)
+{
+	struct adin1110_std_spi *std_spi_dev = &desc->std_spi;
+	struct adin1110_eth_buff *eth_buf = &frame->eth_buf;
+	uint32_t ts_len = std_spi_dev->rx_ts_len;
+	uint8_t *start = adin1110_frame_xfer_start(frame,
+						   ADIN1110_FRAME_HEADER_LEN + ts_len);
+	uint8_t *ts = start + ADIN1110_FRAME_HEADER_LEN;
+	uint16_t frame_hdr = no_os_get_unaligned_be16(start);
+	/* Frame without FCS, as if no time stamp was added */
+	uint32_t len = std_spi_dev->rx_frame_size - ADIN1110_FRAME_HEADER_LEN -
+		       ADIN1110_FCS_LEN;
+
+	eth_buf->prio = no_os_field_get(ADIN1110_FRAME_HDR_PRIO, frame_hdr);
+	eth_buf->timestamp_valid = false;
+	eth_buf->timestamp = 0;
+	eth_buf->timestamp_ext = 0;
+
+	if (!no_os_field_get(ADIN1110_FRAME_HDR_TS_PRESENT, frame_hdr)) {
+		/* No time stamp although room was made: the frame starts at ts */
+		if (ts_len)
+			memmove(frame->data, ts, len + ADIN1110_FCS_LEN);
+		eth_buf->len = len;
+		return;
+	}
+
+	if (!ts_len) {
+		/* A time stamp no room was made for: it is at data[0] */
+		ts_len = std_spi_dev->ts_width;
+		ts = frame->data;
+	}
+
+	/* Only a corrupted header gets here: no frame fits after the time stamp */
+	if (len < ts_len) {
+		eth_buf->len = 0;
+		return;
+	}
+
+	adin1110_decode_rx_timestamp(eth_buf, ts, ts_len, frame_hdr);
+
+	len -= ts_len;
+	if (ts == frame->data)
+		memmove(frame->data, &frame->data[ts_len], len + ADIN1110_FCS_LEN);
+	eth_buf->len = len;
+}
+
+/**
+ * @brief rx_hi_prio: hand a received frame over in an RX frame of its
+ *        priority. The priority is only known once the frame was read, so a
+ *        frame read into an RX frame of the other priority is copied.
+ * @param desc - the device descriptor
+ * @param frame - the received frame; replaced by the one it was copied to
+ * @return false if no RX frame of its priority is free and the frame was dropped
+ */
+static bool adin1110_std_spi_rx_route(struct adin1110_desc *desc,
+				      struct adin1110_frame **frame)
+{
+	struct adin1110_std_spi *std_spi_desc = &desc->std_spi;
+	struct adin1110_queue *own_q = std_spi_desc->rx_cur_hp ?
+				       &std_spi_desc->rx_hp_empty_q : &std_spi_desc->rx_empty_q;
+	struct adin1110_frame *burst_frame = *frame;
+	struct adin1110_frame *free_frame;
+
+	/* The frame's queue matches its priority (high or low): keep it. */
+	if (burst_frame->eth_buf.prio == std_spi_desc->rx_cur_hp)
+		return true;
+
+	/* No free RX frame of its priority: drop the frame and reuse the burst's one. */
+	if (adin1110_queue_remove(burst_frame->eth_buf.prio ?
+				  &std_spi_desc->rx_hp_empty_q :
+				  &std_spi_desc->rx_empty_q, &free_frame) < 0) {
+		std_spi_desc->rx_prio_dropped++;
+		adin1110_queue_add(own_q, &burst_frame);
+		return false;
+	}
+
+	memcpy(free_frame->data, burst_frame->data,
+	       burst_frame->eth_buf.len + ADIN1110_FCS_LEN);
+	free_frame->eth_buf = burst_frame->eth_buf;
+	free_frame->eth_buf.payload = &free_frame->data[ADIN1110_ETH_HDR_LEN];
+	/* Frame copied: give the burst's RX frame back to its own queue. */
+	adin1110_queue_add(own_q, &burst_frame);
+	*frame = free_frame;
+
+	return true;
+}
+
+
+/**
  * @brief Notify the driver that the device asserted its interrupt line.
  *
  * Safe to call from an ISR. In OPEN Alliance mode the next datapath poll
