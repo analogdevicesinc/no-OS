@@ -1919,10 +1919,9 @@ static int adin1110_std_spi_start_tx(struct adin1110_desc *desc)
 static int adin1110_std_spi_start(struct adin1110_desc *desc)
 {
 	struct adin1110_std_spi *std_spi_desc = &desc->std_spi;
-	bool has_free_rx_buffer = adin1110_std_spi_rx_avail(std_spi_desc);
-	bool has_tx_frame_to_send = std_spi_desc->tx_cur ||
-				    !adin1110_queue_empty(&std_spi_desc->tx_pending_q);
-	bool has_rx_work;
+	bool can_start_rx = adin1110_std_spi_rx_avail(std_spi_desc);
+	bool has_pending_tx = std_spi_desc->tx_cur ||
+			      !adin1110_queue_empty(&std_spi_desc->tx_pending_q);
 	bool process_rx_first;
 	bool is_rx_selected;
 	int ret = 0;
@@ -1932,15 +1931,15 @@ static int adin1110_std_spi_start(struct adin1110_desc *desc)
 	if (std_spi_desc->drain_left)
 		return adin1110_std_spi_start_drain(desc);
 
-	has_rx_work = has_free_rx_buffer && std_spi_desc->rx_rdy;
-	process_rx_first = !has_tx_frame_to_send || !std_spi_desc->last_rx;
+	can_start_rx = can_start_rx && std_spi_desc->rx_rdy;
+	process_rx_first = !has_pending_tx || !std_spi_desc->last_rx;
 
 	for (i = 0; i < 2 && !ret; i++) {
 		is_rx_selected = (i == 0) ? process_rx_first : !process_rx_first;
-		if (is_rx_selected && has_rx_work)
+		if (is_rx_selected && can_start_rx)
 			ret = adin1110_std_spi_start_rx(desc,
 						     (std_spi_desc->rx_rdy & NO_OS_BIT(0)) ? 0 : 1);
-		else if (!is_rx_selected && has_tx_frame_to_send)
+		else if (!is_rx_selected && has_pending_tx)
 			ret = adin1110_std_spi_start_tx(desc);
 
 		if (ret > 0)
@@ -1951,11 +1950,69 @@ static int adin1110_std_spi_start(struct adin1110_desc *desc)
 }
 
 /**
+ * @brief Run the Standard SPI datapath: retire the finished burst, service
+ *        nINT and start the next bursts. Never blocks on a DMA burst.
+ *
+ * Runs from the main loop and, with DMA, from the transfer completion ISR.
+ * The two never overlap: the ISR only fires while a burst is in flight, and
+ * the main loop only touches the engine when none is.
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin1110_std_spi_poll(struct adin1110_desc *desc)
+{
+	struct adin1110_std_spi *std_spi = &desc->std_spi;
+	uint32_t i;
+	int ret;
+
+	for (i = 0; i < ADIN1110_STD_SPI_POLL_BURSTS; i++) {
+		if (std_spi->xfer != ADIN1110_STD_SPI_XFER_NONE) {
+			if (!std_spi->xfer_done)
+				return 0;
+
+			ret = adin1110_std_spi_complete(desc);
+			if (ret)
+				return ret;
+		}
+
+		if (!i && !std_spi->irq_driven)
+			std_spi->rx_rdy = NO_OS_GENMASK(driver_data[desc->chip_type].num_ports - 1,
+						  0);
+
+		if (std_spi->irq_pending) {
+			std_spi->irq_pending = false;
+			/* nINT is almost always RX_RDY: look at the FIFOs first, STATUS only if they are empty */
+			std_spi->rx_rdy = NO_OS_GENMASK(driver_data[desc->chip_type].num_ports - 1,
+						  0);
+			std_spi->status_owed = true;
+		}
+
+		/* No RX buffer to drain into: the FIFO check would never run */
+		if (std_spi->status_owed && !adin1110_std_spi_rx_avail(std_spi)) {
+			std_spi->status_owed = false;
+			ret = adin1110_std_spi_service_irq(desc);
+			if (ret)
+				return ret;
+		}
+
+		ret = adin1110_std_spi_start(desc);
+		if (ret <= 0)
+			return ret;
+	}
+
+	if (std_spi->xfer != ADIN1110_STD_SPI_XFER_NONE && std_spi->xfer_done)
+		return adin1110_std_spi_complete(desc);
+
+	return 0;
+}
+
+/**
  * @brief Notify the driver that the device asserted its interrupt line.
  *
  * Safe to call from an ISR. In OPEN Alliance mode the next datapath poll
  * clocks a chunk, so RX data and credit are fetched even when there is
- * nothing to transmit.
+ * nothing to transmit. In Standard SPI mode the next poll reads the interrupt
+ * status, and from then on RX FIFOs are only read when nINT reports a frame.
  * @param desc - the device descriptor.
  * @return 0 in case of success, negative error code otherwise
  */
@@ -1968,6 +2025,11 @@ int adin1110_irq(struct adin1110_desc *desc)
 	if (desc->oa_tc6_spi)
 		desc->oa_desc->irq_pending = true;
 #endif
+
+	if (!desc->oa_tc6_spi) {
+		desc->std_spi.irq_driven = true;
+		desc->std_spi.irq_pending = true;
+	}
 
 	return 0;
 }

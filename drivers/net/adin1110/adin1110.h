@@ -31,7 +31,7 @@ struct capi_spi_device;
 #define ADIN1110_OA_TX_BUFF_NUM			2
 #define ADIN1110_OA_RX_BUFF_NUM			5
 /* Most Generic SPI FIFO bursts one datapath poll may clock */
-#define ADIN1110_std_spi_POLL_BURSTS		4
+#define ADIN1110_STD_SPI_POLL_BURSTS		4
 /* Generic SPI frame buffers the driver can hold queued per direction */
 #define ADIN1110_TX_QUEUE_LEN			4
 #define ADIN1110_RX_QUEUE_LEN			8
