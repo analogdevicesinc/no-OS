@@ -105,6 +105,116 @@ static int adin1110_standard_spi_reg_write(struct adin1110_desc *desc,
 }
 
 /**
+ * @brief Set up an empty queue over a caller provided entry array.
+ * @param q - the queue
+ * @param entries - array of len entries
+ * @param entry_size - size of one entry in bytes
+ * @param len - number of entries, a power of two
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_queue_init(struct adin1110_queue *q, void *entries,
+			uint32_t entry_size, uint32_t len)
+{
+	if (!q || !entries || !entry_size || !len || (len & (len - 1)))
+		return -EINVAL;
+
+	q->entries = entries;
+	q->entry_size = entry_size;
+	q->len = len;
+	q->head = 0;
+	q->tail = 0;
+
+	return 0;
+}
+
+/**
+ * @brief Get the number of entries in a queue.
+ * @param q - the queue
+ * @return the number of entries
+ */
+uint32_t adin1110_queue_count(const struct adin1110_queue *q)
+{
+	uint32_t tail = q->tail;
+
+	return q->head - tail;
+}
+
+/**
+ * @brief Get the number of free entries in a queue.
+ * @param q - the queue
+ * @return the number of free entries
+ */
+uint32_t adin1110_queue_available(const struct adin1110_queue *q)
+{
+	return q->len - adin1110_queue_count(q);
+}
+
+/**
+ * @brief Check whether a queue has no free entries.
+ * @param q - the queue
+ * @return true if the queue is full
+ */
+bool adin1110_queue_full(const struct adin1110_queue *q)
+{
+	return adin1110_queue_count(q) >= q->len;
+}
+
+/**
+ * @brief Check whether a queue has no entries.
+ * @param q - the queue
+ * @return true if the queue is empty
+ */
+bool adin1110_queue_empty(const struct adin1110_queue *q)
+{
+	uint32_t tail = q->tail;
+
+	return q->head == tail;
+}
+
+/**
+ * @brief Append an entry to a queue.
+ * @param q - the queue
+ * @param entry - the entry to copy into the queue
+ * @return the index of the entry in the array, -ENOBUFS if the queue is full
+ */
+int adin1110_queue_add(struct adin1110_queue *q, const void *entry)
+{
+	uint32_t head = q->head;
+	uint32_t idx = head & (q->len - 1);
+
+	if (head - q->tail >= q->len)
+		return -ENOBUFS;
+
+	memcpy((uint8_t *)q->entries + idx * q->entry_size, entry, q->entry_size);
+	/* The entry is in place before the consumer can see it */
+	q->head = head + 1;
+
+	return idx;
+}
+
+/**
+ * @brief Remove the oldest entry from a queue.
+ * @param q - the queue
+ * @param entry - where to copy the entry, NULL to discard it
+ * @return the index of the entry in the array, -EAGAIN if the queue is empty
+ */
+int adin1110_queue_remove(struct adin1110_queue *q, void *entry)
+{
+	uint32_t tail = q->tail;
+	uint32_t idx = tail & (q->len - 1);
+
+	if (q->head == tail)
+		return -EAGAIN;
+
+	if (entry)
+		memcpy(entry, (uint8_t *)q->entries + idx * q->entry_size,
+		       q->entry_size);
+	q->tail = tail + 1;
+
+	return idx;
+}
+
+/**
  * @brief Write a register's value
  * @param desc - the device descriptor
  * @param addr - register's address

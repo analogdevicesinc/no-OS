@@ -502,20 +502,79 @@ struct adin1110_oa_tx_info {
 struct adin1110_desc {
 	enum adin1110_chip_id chip_type;
 	struct capi_spi_device *comm_desc;
-	/* no-OS SPI, used in the generic SPI mode when comm_desc is not set */
-	struct no_os_spi_desc *no_os_comm_desc;
+	struct adin1110_mac_desc *mac_desc;
+	/* PHY driver of each port, MDIO access through this descriptor */
+	struct adin1110_phy_desc *phy_desc[ADIN2111_PORTS];
 	uint8_t mac_address[ADIN1110_ETH_ALEN];
 	uint8_t *data;
-	struct no_os_gpio_desc *reset_gpio;
-	struct no_os_gpio_desc *int_gpio;
+	/* Register access buffer, separate so a FIFO burst may be in flight */
+	uint8_t ctrl_buf[ADIN1110_CTRL_BUFF_LEN];
+	struct capi_gpio_pin *reset_gpio;
+	struct capi_gpio_pin *int_gpio;
 	bool oa_tc6_spi;
 	/* Use the non-blocking DMA datapath of the OPEN Alliance protocol */
 	bool oa_tc6_async;
+	/* Use the non-blocking DMA datapath of the Generic SPI protocol */
+	bool std_spi_async;
 	bool append_crc;
+	/* The host appends the TX FCS and checks the RX FCS */
+	bool sw_fcs;
+	/* Separate high priority RX queue (Generic SPI async only) */
+	bool rx_hi_prio;
+	/* ADIN2111 TS pin assignment, re-applied after adin1110_sw_reset() */
+	enum adin2111_ts_timer_pin ts_timer_pin;
+	enum adin2111_ts_capt_pin ts_capt_pin;
+	/* ADIN2111 forwarding table; the next entry replaced when it is full */
+	struct adin2111_dynamic_table_entry fwd[ADIN2111_FWD_TABLE_SIZE];
+	uint32_t fwd_next;
+	
+	/* Configuration has been synchronized.*/
+	bool config_sync;
 
 	struct oa_tc6_desc *oa_desc;
 	struct oa_tc6_frame_buffer *oa_tx_pool;
 	struct oa_tc6_frame_buffer *oa_rx_pool;
+	/* OA TX frames handed to oa_tc6, oldest first, for their TX done report */
+	struct adin1110_oa_tx_info oa_tx_buf[ADIN1110_OA_TX_BUFF_NUM];
+	struct adin1110_queue oa_tx_q;
+	/* oa_tc6 TX frame count already reported */
+	uint64_t oa_tx_frames;
+	/* Passed to OA TX done callbacks: len and port only, no frame data */
+	struct adin1110_eth_buff *oa_tx_report;
+	/* An OA frame requested an egress time stamp not reported yet */
+	bool oa_ts_wait;
+	/* STATUS0 polls made for that time stamp */
+	uint32_t oa_ts_polls;
+	/* Storage of the TX queue frames, Generic SPI async mode */
+	struct adin1110_frame *tx_frames;
+	/* Storage of the RX queue frames, Generic SPI async mode */
+	struct adin1110_frame *rx_frames;
+	struct adin1110_std_spi std_spi;
+	/* Application pointer, see adin1110_set_user_context() */
+	void *user_context;
+	struct adin1110_service_scheduler service_scheduler;
+	volatile bool service_pending;
+	volatile bool service_active;
+	volatile uint32_t ongoing_transfer;
+	/* Last datapath SPI error, and a count so a reader never clears a newer one */
+	volatile int datapath_err;
+	volatile uint32_t datapath_err_cnt;
+	uint32_t datapath_err_seen;
+};
+
+/**
+ * @brief Device identification, read by adin1110_get_device_id().
+ */
+struct adin_device_id {
+	/* PHY 1 MMD1 device identifier: OUI, model and revision */
+	uint32_t phy_id;
+	uint32_t oui;
+	uint8_t model_num;
+	uint8_t rev_num;
+	uint16_t dig_rev_num;
+	uint8_t pkg_type;
+	/* MAC IDVER register */
+	uint32_t mac_id;
 };
 
 /**
@@ -525,15 +584,32 @@ struct adin1110_init_param {
 	enum adin1110_chip_id chip_type;
 	/* CAPI SPI device, used by both SPI protocols */
 	struct capi_spi_device *comm_desc;
-	/* no-OS SPI, used in the generic SPI mode when comm_desc is not set */
-	struct no_os_spi_init_param comm_param;
-	struct no_os_gpio_init_param reset_param;
-	struct no_os_gpio_init_param int_param;
+	/* Optional, NULL to reset over SPI. Owned by the caller */
+	struct capi_gpio_pin *reset_gpio;
+	struct capi_gpio_pin *int_gpio;
 	uint8_t mac_address[ADIN1110_ETH_ALEN];
 	bool append_crc;
 	bool oa_tc6_spi;
 	/* Use the non-blocking DMA datapath of the OPEN Alliance protocol */
 	bool oa_tc6_async;
+	/* Use the non-blocking DMA datapath of the Generic SPI protocol */
+	bool std_spi_async;
+	/* ADIN2111 only, set through the port 1 PHY; ignored on ADIN1110 */
+	enum adin2111_ts_timer_pin ts_timer_pin;
+	enum adin2111_ts_capt_pin ts_capt_pin;
+	/*
+	 * Host FCS, to catch SPI corruption: the host appends the TX FCS
+	 * (CRC_APPEND cleared, TXFCSVE set) and checks the RX FCS. OA SPI:
+	 * passed to oa_tc6, which drops bad RX frames
+	 */
+	bool sw_fcs;
+	/*
+	 * Generic SPI async only: high priority frames get their own RX queue,
+	 * read with adin1110_read_fifo_prio(). A frame with no free RX frame
+	 * of its priority is dropped. Ignored otherwise: frames are processed
+	 * in arrival order whatever their RX FIFO.
+	 */
+	bool rx_hi_prio;
 };
 
 /** Port index for the ADIN2111 forwarding API. ADIN2111_PORT_NOP means no port. */
@@ -620,6 +696,29 @@ struct adin1110_eth_buff {
 	bool fcs_error;
 };
 
+/* Functions for both ADIN1110 and ADIN2111. */
+
+/*  Initialize an empty queue over a caller-provided entry array. */
+int adin1110_queue_init(struct adin1110_queue *, void *, uint32_t, uint32_t);
+
+/* Get the number of entries in a queue. */
+uint32_t adin1110_queue_count(const struct adin1110_queue *);
+
+/*  Get the number of free entries in a queue. */
+uint32_t adin1110_queue_available(const struct adin1110_queue *);
+
+/* Check whether a queue has no free entries. */
+bool adin1110_queue_full(const struct adin1110_queue *);
+
+/* Check whether a queue has no entries. */
+bool adin1110_queue_empty(const struct adin1110_queue *);
+
+/* Add a frame at the head of a queue.*/
+int adin1110_queue_add(struct adin1110_queue *, const void *);
+
+/* Remove the oldest frame of a queue. */
+int adin1110_queue_remove(struct adin1110_queue *, void *);
+
 /* Reset both the MAC and PHY. */
 int adin1110_sw_reset(struct adin1110_desc *);
 
@@ -638,6 +737,11 @@ int adin1110_irq(struct adin1110_desc *);
 /* Write a frame to the TX FIFO */
 int adin1110_write_fifo(struct adin1110_desc *, uint32_t,
 			struct adin1110_eth_buff *);
+
+/* Write a frame and capture its egress time stamp into a TTSCx register pair. */
+int adin1110_write_fifo_egress(struct adin1110_desc *, uint32_t,
+				struct adin1110_eth_buff *,
+				enum adin1110_mac_egress_capture);
 
 /* Read a frame from the RX FIFO */
 int adin1110_read_fifo(struct adin1110_desc *, uint32_t,
