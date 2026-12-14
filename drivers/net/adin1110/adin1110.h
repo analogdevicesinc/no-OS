@@ -308,10 +308,14 @@ enum adin1110_std_spi_xfer {
  * @brief Generic SPI frame events reported to the application callback.
  */
 enum adin1110_event {
-	/* A submitted TX buffer was written to the TX FIFO (or failed) */
+	/* A TX frame was written to the TX FIFO, data: struct adin1110_eth_buff */
 	ADIN1110_EVT_TX_DONE,
-	/* A frame was received into the driver RX ring (or failed) */
+	/* A frame was received into the driver RX queue, data: struct adin1110_eth_buff */
 	ADIN1110_EVT_RX_DONE,
+	/* The SPI write of a TX frame failed, it was dropped. data: struct adin1110_eth_buff */
+	ADIN1110_EVT_TX_ERROR,
+	/* The SPI read of an RX frame failed, it was dropped. data: struct adin1110_eth_buff */
+	ADIN1110_EVT_RX_ERROR,
 	/*
 	 * Link status changed, data: struct adin1110_status. ADIN1110: from
 	 * STATUS1.LINK_CHANGE, ADIN2111: from a port's PHY interrupt.
@@ -328,7 +332,7 @@ enum adin1110_event {
 };
 
 /**
- * @brief Interrupt status snapshot passed to the status event callbacks.
+ * @brief Interrupt status information  passed to the status event callbacks.
  */
 struct adin1110_status {
 	/* STATUS0 and STATUS1 as read, before being cleared */
@@ -341,14 +345,17 @@ struct adin1110_status {
 	uint32_t phy_status[2];
 	/* OA LINK_CHANGE: interface link state (either port up on ADIN2111). */
 	bool link_up;
+	/* TIMESTAMP_RDY: captures A/B/C for Port 1 (STATUS0) and Port 2 (STATUS1) */
+	struct adin1110_mac_ts_timespec egress_ts[3];
+	struct adin1110_mac_ts_timespec p2_egress_ts[3];
 };
 
 struct adin1110_frame_buffer;
 
 /**
- * @brief Ring of fixed size entries, copied in and out. Only the producer
- *        writes head and only the consumer writes tail, so one side may run
- *        in an interrupt.
+ * @brief Circular queue for storing TX and RX frames.
+ *        Frame insertion and removal are managed independently,
+ *        allowing one operation to run in an interrupt context.
  */
 struct adin1110_queue {
 	void *entries;
@@ -360,138 +367,133 @@ struct adin1110_queue {
 };
 
 /*
- * Application callback for frame events. In Generic SPI with DMA it runs in the
- * SPI DMA interrupt, otherwise from adin1110_poll(): keep it short, and do not
- * submit buffers from it if the main loop submits too.
- */
-typedef void (*adin1110_frame_cb_t)(void *arg, enum adin1110_event event,
-				    struct adin1110_frame_buffer *frame);
-
-/*
  * Application callback set by adin1110_register_callback(). data is the
- * struct adin1110_frame_buffer for TX/RX done, the struct adin1110_status
- * for the other events. Same context rules as adin1110_frame_cb_t.
+ * struct adin1110_eth_buff for the TX/RX done and error events, the struct
+ * adin1110_status for the other events. In Generic SPI with DMA it runs in
+ * the SPI DMA interrupt, otherwise from adin1110_poll(): keep it short.
  */
 typedef void (*adin1110_event_cb_t)(void *arg, enum adin1110_event event,
 				    void *data);
 
-/**
- * @brief Generic SPI frame buffer, owned by the application and lent to the
- *        driver from submit until its callback.
- */
-struct adin1110_frame_buffer {
-	/* The FIFO access header is built here, so data[] is DMA'd in place */
-	uint8_t hdr[ADIN1110_FRAME_HDR_ROOM];
-	uint8_t data[ADIN1110_FRAME_BUFF_SIZE];
-	/* TX: bytes to send. RX: bytes received, without FCS */
-	uint32_t len;
-	/* TX: egress port. RX: ingress port */
-	uint32_t port;
-	/* TX: the TX_FSIZE value, set by the driver when the frame is queued */
-	uint32_t fsize;
-	/* TX: TTSCx register pair to capture the egress time stamp into */
-	enum adin1110_mac_egress_capture egress_capt;
-	/* TX, ADIN2111: written to port 1, then port 2, with a single TX done */
-	bool tx_flood_mode;
-	/* RX: Priority bit, the frame was read from the high priority RX FIFO; valid unless status is -EIO */
-	bool prio;
-	/*
-	 * RX, Generic SPI: time stamp the MAC added (TIME_STAMP_PRESENT). 32-bit
-	 * formats fill timestamp only, 64-bit 1588 puts the seconds in
-	 * timestamp_ext. timestamp_valid is false without one or on a parity error.
-	 */
-	bool timestamp_valid;
-	uint32_t timestamp;
-	uint32_t timestamp_ext;
-	/*
-	 * 0, or a negative error code once the callback runs. RX -EBADMSG: the
-	 * sw_fcs check failed, the frame is delivered anyway.
-	 */
-	int status;
-	/* Per buffer callback, NULL to use adin1110_register_callback()'s */
-	adin1110_frame_cb_t cb;
-	void *cb_arg;
-};
-
+struct adin1110_frame;
 
 /**
- * @brief ADIN1110 Standard SPI device descriptor
+ * @brief ADIN1110 Standard SPI device descriptor.
+ *
+ * Queue entries hold frame pointers, not frame data.
  */
 struct adin1110_std_spi {
-	/* Submitted buffers waiting for a FIFO burst */
-	struct adin1110_frame_buffer *tx_q_buf[ADIN1110_TX_QUEUE_LEN];
-	struct adin1110_frame_buffer *rx_q_buf[ADIN1110_RX_QUEUE_LEN];
-	struct adin1110_queue tx_q;
-	struct adin1110_queue rx_q;
-	/* Taken from tx_q/rx_q for the burst in flight; TX waits here for room */
-	struct adin1110_frame_buffer *tx_cur;
-	struct adin1110_frame_buffer *rx_cur;
-	/* Free driver TX ring slots, for adin1110_write_fifo() */
-	struct adin1110_frame_buffer *tx_free_buf[ADIN1110_TX_QUEUE_LEN];
-	struct adin1110_queue tx_free;
-	/* TX bursts that failed; their frames were dropped, not retried */
+	/* Filled TX buffers waiting for a write to the TX FIFO. */
+	struct adin1110_queue tx_pending_q;
+	/* Supplies reusable buffers from the normal-priority RX pool. */
+	struct adin1110_queue rx_empty_q;
+	/* Current TX frame, retained while waiting for TX FIFO space. */
+	struct adin1110_frame *tx_cur;
+	/* Destination frame for the current RX FIFO burst. */
+	struct adin1110_frame *rx_cur;
+	/* Reusable TX buffers available to adin1110_write_fifo(). */
+	struct adin1110_queue tx_available_q;
+	/* Number of failed TX bursts; their frames are dropped without retry. */
 	volatile uint32_t tx_errors;
-	/* Filled driver RX ring slots per port, for adin1110_read_fifo() */
-	struct adin1110_frame_buffer *rx_done_buf[ADIN2111_PORTS][ADIN1110_RX_QUEUE_LEN];
-	struct adin1110_queue rx_done[ADIN2111_PORTS];
-	/* RX bursts that failed; their frames were dropped */
+	/* Delivers received normal-priority frames to the application. */
+	struct adin1110_queue rx_received_q[ADIN2111_PORTS];
+	/* Number of failed RX bursts; their frames are dropped. */
 	volatile uint32_t rx_errors;
-	/* RX frames whose sw_fcs check failed; they were delivered */
+	/* Number of delivered RX frames that failed the software FCS check. */
 	volatile uint32_t rx_fcs_errors;
-	/* rx_hi_prio: free high priority ring slots, and the filled ones per port */
-	struct adin1110_frame_buffer *rx_hp_q_buf[ADIN1110_RX_HP_QUEUE_LEN];
-	struct adin1110_queue rx_hp_q;
-	struct adin1110_frame_buffer *rx_done_hp_buf[ADIN2111_PORTS][ADIN1110_RX_HP_QUEUE_LEN];
-	struct adin1110_queue rx_done_hp[ADIN2111_PORTS];
-	/* rx_hi_prio: frames dropped, no free ring slot of their priority */
+	/* Supplies reusable buffers from the high-priority RX pool. */
+	struct adin1110_queue rx_hp_empty_q;
+	/* Delivers received high-priority frames to the application. */
+	struct adin1110_queue rx_hp_received_q[ADIN2111_PORTS];
+	/* Number of RX frames dropped because no buffer of their priority was free. */
 	volatile uint32_t rx_prio_dropped;
-	/* The RX burst in flight lands in a high priority slot */
+	/* Whether rx_cur came from the high-priority RX queue. */
 	bool rx_cur_hp;
-	/* Frames too big for a frame buffer, drained from the RX FIFO and dropped */
+	/* Number of RX frames too large for a buffer, drained and dropped. */
 	volatile uint32_t rx_oversize;
-	/* Bytes of the oversized frame still in the RX FIFO, and the chunk in flight */
+	/* Bytes of the oversized frame still to drain from the RX FIFO. */
 	uint32_t drain_left;
+	/* Number of bytes in the current drain burst. */
 	uint32_t drain_chunk;
+	/* Port index of the RX FIFO being drained. */
 	uint8_t drain_port;
-	/* Application callbacks, indexed by enum adin1110_event */
+	/* Registered application callbacks, indexed by enum adin1110_event. */
 	adin1110_event_cb_t cb[ADIN1110_EVT_MAX];
+	/* Application argument for each callback, indexed by the same event. */
 	void *cb_arg[ADIN1110_EVT_MAX];
-	/* IMASK0/IMASK1 as written: a set bit masks its nINT source */
+	/* Last value written to IMASK0; set bits mask their nINT sources. */
 	uint32_t imask0;
+	/* Last value written to IMASK1; set bits mask their nINT sources. */
 	uint32_t imask1;
-	/* Last serviced interrupt status, passed to the status events */
+	/* Last serviced interrupt status, passed to status event callbacks. */
 	struct adin1110_status status;
-	/* Free TX FIFO bytes, refreshed from TX_SPACE only when short */
+	/* Cached free TX FIFO bytes, refreshed from TX_SPACE when insufficient. */
 	uint32_t tx_space;
-	/* Bitmask of ports whose RX FIFO may hold frames */
+	/* Bitmask of ports whose RX FIFO may hold frames. */
 	uint8_t rx_rdy;
-	/* Bitmask of ports whose RX_RDY was cleared since their last frame */
+	/* Bitmask of ports whose RX_RDY was cleared since their last frame. */
 	uint8_t rx_cleared;
+	/* Whether the last frame burst was RX rather than TX. */
 	bool last_rx;
-	/* Frame bursts run over non-blocking DMA (SPI callback registered) */
+	/* Whether frame bursts use non-blocking DMA with an SPI callback. */
 	bool dma;
-	/* Set once nINT is seen; until then the RX FIFOs are polled */
+	/* Whether nINT has been observed; RX FIFOs are polled until then. */
 	bool irq_driven;
+	/* Set when nINT is seen and interrupt service is pending. */
 	volatile bool irq_pending;
-	/* nINT was seen but STATUS0/1 not yet read and cleared */
+	/* Whether STATUS0/1 still need to be read and cleared after nINT. */
 	bool status_owed;
+	/* Whether the cached link state has been initialized. */
 	bool link_valid;
+	/* Most recently observed link state. */
 	bool link_up;
+	/* Timestamp in microseconds used to schedule link checks. */
 	uint64_t link_check_us;
+	/* Counter used by the link polling logic. */
 	uint32_t link_polls;
 
+	/* Current FIFO burst type: RX, TX, drain, or none. */
 	enum adin1110_std_spi_xfer xfer;
+	/* CAPI SPI transfer descriptor for the current burst. */
 	struct capi_spi_transfer spi_xfer;
+	/* Whether completion of the current non-blocking SPI burst was reported. */
 	volatile bool xfer_done;
+	/* Whether the current non-blocking SPI burst reported an error. */
 	volatile bool xfer_error;
+	/* Size in bytes of the frame for the current RX FIFO burst. */
 	uint32_t rx_frame_size;
+	/* Source port index for the current RX FIFO burst. */
 	uint8_t rx_port;
-	/* RX frames carry a time stamp (FTSE set by adin1110_ts_enable()) */
+	/* Whether RX timestamps are enabled via FTSE by adin1110_ts_enable(). */
 	bool ts_expect;
-	/* Its width, 4 or 8 bytes, kept after ts_enable(NONE) for frames still queued */
+	/* RX timestamp width (4 or 8 bytes), retained after disabling for queued frames. */
 	uint8_t ts_width;
-	/* Time stamp bytes the RX burst in flight made room for */
+	/* Number of timestamp bytes reserved in the current RX FIFO burst. */
 	uint8_t rx_ts_len;
+};
+
+/**
+ * @brief Optional callbacks for scheduling deferred driver service.
+ *
+ * request() queues service when the driver cannot poll inline. A zero delay
+ * queues it without a timer; a nonzero delay requests a wakeup in microseconds.
+ * Return 0 if accepted or a negative error. Never run poll or service inline.
+ * cancel() must ensure queued wakeups can no longer run before context is freed.
+ * The driver passes context to both callbacks. The callbacks must be safe in
+ * every execution context from which they are called.
+ */
+struct adin1110_service_scheduler {
+	int (*request)(void *context, uint32_t delay_us);
+	void (*cancel)(void *context);
+	void *context;
+};
+
+/** OPEN Alliance TX frame record: length, egress port and whether TX done is reported. */
+struct adin1110_oa_tx_info {
+	uint32_t len;
+	uint32_t port;
+	/* False for the port 1 copy of a frame sent to both ports */
+	bool report_tx_done;
 };
 
 /**
@@ -594,11 +596,28 @@ enum adin2111_tx_port {
  * @brief Buffer structure used for frame RX and TX transactions.
  */
 struct adin1110_eth_buff {
+	/* Frame length: MAC addresses, EtherType and payload, without FCS */
 	uint32_t len;
+	/* Destination MAC address */
 	uint8_t mac_dest[ADIN1110_ETH_ALEN];
+	/* Source MAC address */
 	uint8_t mac_source[ADIN1110_ETH_ALEN];
-	uint8_t ethertype[2];
+	/* EtherType, in network byte order */
+	uint8_t ethertype[ADIN1110_ETHERTYPE_LEN];
+	/* Payload, len - ADIN1110_ETH_HDR_LEN bytes. RX: needs room for 1508 bytes */
 	uint8_t *payload;
+	/* Set by the driver: RX ingress port; TX done: the port written last */
+	uint32_t port;
+	/* Set by the driver: RX only, the frame came from the high priority RX FIFO */
+	bool prio;
+	/* Set by the driver: RX only, timestamp and timestamp_ext hold a valid time stamp */
+	bool timestamp_valid;
+	/* Set by the driver: RX only, the 32-bit time stamp, or the nanoseconds of the 64-bit one */
+	uint32_t timestamp;
+	/* Set by the driver: RX only, the seconds of the 64-bit 1588 time stamp */
+	uint32_t timestamp_ext;
+	/* Set by the driver: RX only, sw_fcs: the FCS did not match, the frame is delivered anyway */
+	bool fcs_error;
 };
 
 /* Reset both the MAC and PHY. */
