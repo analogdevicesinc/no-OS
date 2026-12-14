@@ -57,6 +57,18 @@
 #include "gpio_example.h"
 #endif
 
+#ifdef CAPI_BASIC_EXAMPLE
+#include "capi_basic_example.h"
+#endif
+
+#ifdef CAPI_DMA_EXAMPLE
+#include "capi_dma_example.h"
+#endif
+
+#ifdef CAPI_IIO_EXAMPLE
+#include "capi_iio_example.h"
+#endif
+
 /**
  * @brief Main function execution for the Altera/Nios V platform.
  *
@@ -95,6 +107,18 @@ int main(void)
 
 #ifdef GPIO_EXAMPLE
 	ret = gpio_example_main();
+#endif
+
+#ifdef CAPI_BASIC_EXAMPLE
+	ret = capi_basic_example_main();
+#endif
+
+#ifdef CAPI_DMA_EXAMPLE
+	ret = capi_dma_example_main();
+#endif
+
+#ifdef CAPI_IIO_EXAMPLE
+	ret = capi_iio_example_main();
 #endif
 
 	return ret;

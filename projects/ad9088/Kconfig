@@ -34,6 +34,30 @@ config AD9088_GPIO_EXAMPLE
 	  transceiver control, transport layers and data offloads are
 	  controlled through GPIOs instead of their AXI register maps.
 
+config AD9088_CAPI_BASIC_EXAMPLE
+	bool "Basic example, transceivers through CAPI"
+	depends on ALTERA_PLATFORM_NIOSV && CAPI_XCVR
+	help
+	  The basic example for the Agilex 5 (Nios V), with the GTS
+	  transceivers brought up through the CAPI transceiver interface
+	  (capi_xcvr) instead of the link cores' direct register access.
+
+config AD9088_CAPI_DMA_EXAMPLE
+	bool "DMA example, transceivers and cache through CAPI"
+	depends on ALTERA_PLATFORM_NIOSV && CAPI_XCVR && CAPI_CACHE
+	help
+	  The DMA example for the Agilex 5 (Nios V), with the GTS
+	  transceivers brought up through capi_xcvr and the DMA buffers kept
+	  coherent through capi_cache.
+
+config AD9088_CAPI_IIO_EXAMPLE
+	bool "IIO example, transceivers and cache through CAPI"
+	depends on ALTERA_PLATFORM_NIOSV && CAPI_XCVR && CAPI_CACHE && IIO
+	help
+	  The IIO example for the Agilex 5 (Nios V), with the GTS
+	  transceivers brought up through capi_xcvr and the IIO buffers kept
+	  coherent through capi_cache.
+
 endchoice
 
 config AD9088_PROFILE

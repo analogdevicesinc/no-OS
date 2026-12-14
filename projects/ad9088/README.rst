@@ -406,6 +406,32 @@ Compared with the DMA example:
 * The GTS PLL refclk buffer request, a write to the PHY reconfiguration
   window, is off by default (``GPIO_EXAMPLE_GTS_PLL_REQUEST``).
 
+CAPI Examples
+~~~~~~~~~~~~~
+
+The variants ``capi_basic_example``, ``capi_dma_example`` and
+``capi_iio_example`` (Agilex 5 only) run the basic, DMA and IIO examples on the
+same bitstream, with two platform steps moved onto CAPI, the common API layer
+in `capi <https://github.com/analogdevicesinc/no-OS/tree/main/capi>`__:
+
+* **Transceivers** (``capi_xcvr``). The GTS PHYs are brought up through the
+  vendor-neutral transceiver interface instead of the link cores' direct
+  register access: ``capi_xcvr_setup.c`` creates one Intel GTS transceiver
+  per direction and hands it to the JESD204 link cores, which then gate the
+  reference clock on and release the PHY through it, at the same JESD204
+  states as the direct path.
+* **Cache maintenance** (``capi_cache``, DMA and IIO variants). The DMA
+  buffers are flushed and invalidated through ``capi_cache`` instead of the
+  Nios V HAL calls.
+
+Everything else (the AD9088 driver, the device profile, the clock chips, the
+JESD204 state machine, the transport layers and the DMA) is the same as in the
+matching example, and so is the console output apart from the banner.
+
+The GTS backend sets the refclk-ready lines with a read-modify-write of
+``sys_gpio_out``, because the same PIO also drives the AD9084 ``resetb``
+through the no-OS GPIO driver.
+
 No-OS Supported Platforms
 -------------------------
 
@@ -574,6 +600,7 @@ environment sourced above; the build type and example come from ``-D`` flags:
    # Output ELF: build_agilex5_ebz/build/ad9088
    # DMA example: use -DPROJECT_DEFCONFIG=ad9088/dma_example.conf into build_agilex5_dma
    # GPIO example: use -DPROJECT_DEFCONFIG=ad9088/gpio_example.conf into build_agilex5_gpio
+   # CAPI examples: use -DPROJECT_DEFCONFIG=ad9088/capi_{basic,dma,iio}_example.conf
 
 ``MinSizeRel`` is required so the image fits the Nios V on-chip memory. The
 board config (``boards/basic_example/agilex5.conf``) selects the 204B profile
