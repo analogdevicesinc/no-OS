@@ -409,6 +409,74 @@ directory, since the value is already stored there. Reconfigure with
       -DPROJECT_DEFCONFIG=ad9088/dma_example.conf \
       -DHARDWARE=/abs/path/to/system_top.xsa
 
+CAPI Examples
+~~~~~~~~~~~~~
+
+The variants ``capi_basic_example``, ``capi_dma_example`` and
+``capi_iio_example`` (Agilex 5 only) run the basic, DMA and IIO examples on the
+same bitstream, with two platform steps moved onto CAPI, the common API layer
+in `capi <https://github.com/analogdevicesinc/no-OS/tree/main/capi>`__:
+
+* **Transceivers** (``capi_xcvr``). The GTS PHYs are brought up through the
+  vendor-neutral transceiver interface instead of the link cores' direct
+  register access: ``capi_xcvr_setup.c`` creates one Intel GTS transceiver
+  per direction and hands it to the JESD204 link cores, which then gate the
+  reference clock on and release the PHY through it, at the same JESD204
+  states as the direct path.
+* **Cache maintenance** (``capi_cache``, DMA and IIO variants). The DMA
+  buffers are flushed and invalidated through ``capi_cache`` instead of the
+  Nios V HAL calls.
+
+Everything else (the AD9088 driver, the device profile, the clock chips, the
+JESD204 state machine, the transport layers and the DMA) is the same as in the
+matching example, and so is the console output apart from the banner.
+
+The GTS backend sets the refclk-ready lines with a read-modify-write of
+``sys_gpio_out``, because the same PIO also drives the AD9084 ``resetb``
+through the no-OS GPIO driver.
+
+Build them like the other Agilex 5 variants, with
+``-DPROJECT_DEFCONFIG=ad9088/capi_{basic,dma,iio}_example.conf``. The board
+configs use the same JESD204C 10.3125 Gbps profile and firmware set as the
+matching examples.
+
+On the AD9084-EBZ with the HDL main ``nios_a5e`` design the CAPI basic example
+prints the same bring-up as the basic example (abridged):
+
+.. code-block:: none
+
+   ad9088: Nios V (Agilex 5) bring-up
+   Enter CAPI basic example
+   JESD TX (JRX Deframer Link A0) Link0 204C User status: Ready, SYSREF Phase: Locked
+   JESD TX (JRX Deframer Link B0) Link2 204C User status: Ready, SYSREF Phase: Locked
+   JESD RX (JTX Framer Link A0) Link4 204C PLL locked, PHASE established, MODE valid
+   JESD RX (JTX Framer Link B0) Link6 204C PLL locked, PHASE established, MODE valid
+   MCS Initcal Status: Passed
+   tx_jesd status:
+           Lane rate: 10312.500 MHz
+           Link status: DATA
+   rx_jesd status:
+           Lane rate: 10312.500 MHz
+           Link status: DATA
+   Project configured
+   NCO test: RX CNCO0-A set 125000000 Hz, read 125000000 Hz
+
+and the CAPI DMA example ends, after the same bring-up, with:
+
+.. code-block:: none
+
+   Enter CAPI DMA example
+   rx_jesd: re-CGS reached DATA after 0 ms
+   Capture geometry: M=8 NP=16 samples/conv=16384 bytes=262144
+   Project configured
+     Side 0 NCOs: 2 coarse at 1250000 kHz, 4 fine at 0 Hz, tx and rx matched
+   DMA_EXAMPLE Tx: address=0x1011c800 samples=16384 channels=8 bits=16
+   DMA_EXAMPLE Rx: address=0x1015c800 samples=16384 channels=8 bits=16
+
+Its capture, taken with the tools in ``tools/scripts/platform/altera``, matches
+the DMA example's: with one cable looped back, the tone arrives on the first
+receive pair at about 35 dB SNR with the two converters 90 degrees apart.
+
 No-OS Supported Platforms
 -------------------------
 
@@ -576,6 +644,7 @@ from a ``-D`` flag:
 
    # Output ELF: build_agilex5_ebz/build/ad9088.elf
    # DMA example: use -DPROJECT_DEFCONFIG=ad9088/dma_example.conf into build_agilex5_dma
+   # CAPI examples: use -DPROJECT_DEFCONFIG=ad9088/capi_{basic,dma,iio}_example.conf
 
 ``MinSizeRel`` (set by the preset) is required so the image fits the Nios V
 on-chip memory. The board config (``boards/basic_example/agilex5.conf``) selects the 204C profile

@@ -38,6 +38,21 @@ if(CONFIG_AD9088_IIO_EXAMPLE)
     target_compile_definitions(ad9088 PRIVATE IIO_EXAMPLE)
 endif()
 
+# The CAPI variants share the transceiver setup in src/examples/capi.
+foreach(_ex BASIC DMA IIO)
+    string(TOLOWER ${_ex} _ex_lc)
+    if(CONFIG_AD9088_CAPI_${_ex}_EXAMPLE)
+        target_sources(ad9088 PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/capi/capi_${_ex_lc}_example.c
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/capi/capi_xcvr_setup.c
+        )
+        target_include_directories(ad9088 PUBLIC
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/capi
+        )
+        target_compile_definitions(ad9088 PRIVATE CAPI_${_ex}_EXAMPLE)
+    endif()
+endforeach()
+
 # src/platform (not just src/platform/${PLATFORM}) is required:
 # platform_includes.h reaches the parameters header as "xilinx/parameters.h".
 target_include_directories(ad9088 PUBLIC
