@@ -35,7 +35,7 @@ struct capi_spi_device;
 /* Generic SPI frame buffers the driver can hold queued per direction */
 #define ADIN1110_TX_QUEUE_LEN			4
 #define ADIN1110_RX_QUEUE_LEN			8
-/* High priority RX ring slots (rx_hi_prio), a power of two */
+/* High priority RX queue entries (rx_hi_prio) */
 #ifndef ADIN1110_RX_HP_QUEUE_LEN
 #define ADIN1110_RX_HP_QUEUE_LEN		4
 #endif
@@ -124,15 +124,15 @@ struct capi_spi_device;
 #define ADIN2111_PORT_CUT_THRU_EN		NO_OS_BIT(11)
 #define ADIN1110_CRC_APPEND			NO_OS_BIT(5)
 #define ADIN1110_FWD_UNK2HOST_MASK		NO_OS_BIT(2)
+
+#define ADIN1110_STATUS0_REG			0x08
+#define ADIN1110_STATUS0_TXPE_MASK		NO_OS_BIT(0)
+#define ADIN1110_RESETC_MASK			NO_OS_BIT(6)
 #define ADIN1110_STATUS0_PHYINT			NO_OS_BIT(7)
 #define ADIN1110_STATUS0_TTSCA_MASK		NO_OS_GENMASK(10, 8)
 /* TXPE, TXBOE, TXBUE, RXBOE, LOFE, HDRE, RESETC, TXFCSE, CDPE */
 #define ADIN1110_STATUS0_ERR_MASK		(NO_OS_GENMASK(6, 0) | \
-										NO_OS_GENMASK(12, 11))
-						 
-#define ADIN1110_STATUS0_REG			0x08
-#define ADIN1110_STATUS0_TXPE_MASK		NO_OS_BIT(0)
-#define ADIN1110_RESETC_MASK			NO_OS_BIT(6)
+						NO_OS_GENMASK(12, 11))
 
 #define ADIN1110_STATUS1_REG			0x09
 #define ADIN1110_LINK_STATE_MASK		NO_OS_BIT(0)
@@ -149,6 +149,15 @@ struct capi_spi_device;
 #define ADIN2111_P2_TTSCA_MASK			NO_OS_GENMASK(22, 20)
 #define ADIN2111_P2_RX_IFG_ERR			NO_OS_BIT(23)
 #define ADIN2111_P2_TXFCSE			NO_OS_BIT(24)
+
+/* TTSCxH, TTSCxL pairs for capture A, B and C follow */
+#define ADIN1110_TTSCAH_REG			0x10
+#define ADIN2111_P2_TTSCAH_REG			0xF0
+#define ADIN1110_TTSCAL_REG			0x11
+#define ADIN2111_P2_TTSCAL_REG			0xF1
+
+/* OA polls of STATUS0 for an egress capture before giving up */
+#define ADIN1110_OA_TS_POLLS			1000
 
 /* PHY interrupt status, cleared on read (MMD 0x1E / 0x1F) */
 #define ADIN1110_CRSM_IRQ_STATUS_REG		0x0010
@@ -258,14 +267,17 @@ struct capi_spi_device;
 
 /* Generic SPI frame header, sent big-endian ahead of each FIFO frame */
 #define ADIN1110_FRAME_HDR_PORT			NO_OS_BIT(0)
-#define ADIN1110_FRAME_HDR_TS_PRESENT	NO_OS_BIT(2)
-#define ADIN1110_FRAME_HDR_TS_PARITY	NO_OS_BIT(3)
-#define ADIN1110_FRAME_HDR_EGRESS_CAPT	NO_OS_GENMASK(7, 6)
+#define ADIN1110_FRAME_HDR_TS_PRESENT		NO_OS_BIT(2)
+#define ADIN1110_FRAME_HDR_TS_PARITY		NO_OS_BIT(3)
+#define ADIN1110_FRAME_HDR_EGRESS_CAPT		NO_OS_GENMASK(7, 6)
 #define ADIN1110_FRAME_HDR_PRIO			NO_OS_BIT(10)
 #define ADIN1110_RD_HEADER_LEN			3
 #define ADIN1110_REG_LEN			4
 #define ADIN1110_CRC_LEN			1
 #define ADIN1110_FEC_LEN			4
+
+#define ADIN1110_TS_ADDEND 			0x80
+#define ADIN1110_TS_TS_CFG			0x84
 
 #define ADIN_MAC_MULTICAST_ADDR_SLOT		0
 #define ADIN_MAC_BROADCAST_ADDR_SLOT		1
