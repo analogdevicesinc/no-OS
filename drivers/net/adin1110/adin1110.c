@@ -2617,6 +2617,85 @@ int adin1110_put_rx_frame(struct adin1110_desc *desc,
 }
 
 /**
+ * @brief Pad a frame, add the host FCS and queue it for the burst engine.
+ * @param desc - the device descriptor
+ * @param frame - the frame, eth_buf.len bytes in ->data, without FCS
+ * @return 0 in case of success, -ENOBUFS if the TX queue is full, negative
+ *         error code otherwise
+ */
+static int adin1110_std_spi_queue_tx(struct adin1110_desc *desc,
+				     struct adin1110_frame *frame)
+{
+	struct adin1110_std_spi *std_spi_desc = &desc->std_spi;
+	uint32_t len = frame->eth_buf.len;
+	uint32_t data_len;
+	uint32_t round_len;
+
+	if (frame->tx_ports_left > 1 && desc->chip_type != ADIN2111)
+		return -EINVAL;
+
+	if (frame->eth_buf.port >= driver_data[desc->chip_type].num_ports)
+		return -EINVAL;
+
+	if (!len || len > ADIN1110_ETH_MAX_LEN)
+		return -EMSGSIZE;
+
+	if (adin1110_queue_full(&std_spi_desc->tx_pending_q))
+		return -ENOBUFS;
+
+	data_len = no_os_max(len, (uint32_t)ADIN1110_ETH_MIN_LEN);
+	memset(&frame->data[len], 0, data_len - len);
+	if (desc->sw_fcs) {
+		no_os_put_unaligned_le32(adin1110_calc_fcs(frame->data, data_len),
+					 &frame->data[data_len]);
+		data_len += ADIN1110_FCS_LEN;
+	}
+
+	round_len = no_os_align(adin1110_tx_fsize(desc, len), 4);
+	memset(&frame->data[data_len], 0,
+	       round_len - ADIN1110_FRAME_HEADER_LEN - data_len);
+
+	frame->has_xfer_error = false;
+	adin1110_queue_add(&std_spi_desc->tx_pending_q, &frame);
+
+	/* Queued: a datapath error now reaches the TX error callback */
+	adin1110_record_error(desc, adin1110_std_spi_poll(desc));
+
+	return 0;
+}
+
+/**
+ * @brief Lend an empty frame to the receive datapath. It belongs to the
+ *        driver until it is reported with ADIN1110_EVT_RX_DONE or
+ *        ADIN1110_EVT_RX_ERROR.
+ * @param desc - the device descriptor
+ * @param frame - the empty frame
+ * @return 0 in case of success, -ENOBUFS if the RX queue is full
+ */
+static int adin1110_queue_rx(struct adin1110_desc *desc,
+			     struct adin1110_frame *frame)
+{
+	struct adin1110_std_spi *std_spi_desc = &desc->std_spi;
+	int ret;
+
+	frame->eth_buf.len = 0;
+	frame->has_xfer_error = false;
+	ret = adin1110_queue_add(adin1110_is_in_rx_hp_queue(desc, frame) ?
+				 &std_spi_desc->rx_hp_empty_q : &std_spi_desc->rx_empty_q,
+				 &frame);
+	if (ret < 0)
+		return ret;
+
+#if defined(CONFIG_OA_TC6)
+	/* Frames that arrived while no RX frame was queued wait in the OA pool */
+	if (desc->oa_tc6_spi)
+		adin1110_oa_rx_deliver(desc);
+#endif
+
+	return 0;
+}
+
+/**
  * @brief Write a frame to the TX FIFO.
  * @param desc - the device descriptor
  * @param port - the port for the frame to be transmitted on.
