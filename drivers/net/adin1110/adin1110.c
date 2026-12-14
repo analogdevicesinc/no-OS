@@ -658,6 +658,84 @@ int adin1110_reg_read(struct adin1110_desc *desc, uint16_t addr, uint32_t *data)
 }
 
 /**
+ * @brief Read consecutive registers in one SPI transaction, the device
+ *        auto-incrementing the address.
+ * @param desc - the device descriptor
+ * @param addr - address of the first register
+ * @param data - the values, count entries
+ * @param count - number of registers, 1 to ADIN1110_MAX_BURST_REGS
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_reg_read_burst(struct adin1110_desc *desc, uint16_t addr,
+		uint32_t *data, uint32_t count)
+{
+	uint32_t header_len = ADIN1110_RD_HEADER_LEN;
+	uint32_t word_len = ADIN1110_REG_LEN;
+	uint8_t *buf;
+	uint8_t *word;
+	uint32_t i;
+	int ret;
+
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
+	if (!data || !count || count > ADIN1110_MAX_BURST_REGS) {
+		ret = -EINVAL;
+		goto out;
+	}
+
+	/* Registers 0x30 and up are in MMS 1 in OA mode */
+	if (addr < 0x30 && addr + count > 0x30) {
+		ret = -EINVAL;
+		goto out;
+	}
+
+#if defined(CONFIG_OA_TC6)
+	if (desc->oa_tc6_spi) {
+		ret = oa_tc6_reg_read_multiple(desc->oa_desc,
+					       OA_MMS_REG(addr >= 0x30, addr),
+					       data, count);
+		goto out;
+	}
+#endif
+
+	buf = desc->ctrl_buf;
+	no_os_put_unaligned_be16(addr & ADIN1110_ADDR_MASK, &buf[0]);
+	buf[0] |= ADIN1110_SPI_CD;
+	buf[2] = 0x0;
+
+	if (desc->append_crc) {
+		buf[2] = no_os_crc8(_crc_table, buf, 2, 0);
+		buf[3] = 0x0;
+		header_len++;
+		/* Each register is followed by its own CRC byte */
+		word_len += ADIN1110_CRC_LEN;
+	}
+
+	ret = adin1110_spi_xfer(desc, buf, header_len + count * word_len);
+	if (ret)
+		goto out;
+
+	for (i = 0; i < count; i++) {
+		word = &buf[header_len + i * word_len];
+
+		if (desc->append_crc &&
+		    no_os_crc8(_crc_table, word, ADIN1110_REG_LEN, 0) !=
+		    word[ADIN1110_REG_LEN]) {
+			ret = -EINVAL;
+			goto out;
+		}
+
+		data[i] = no_os_get_unaligned_be32(word);
+	}
+
+out:
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
  * @brief Update a register's value based on a mask
  * @param desc - the device descriptor
  * @param addr - register's address
@@ -669,16 +747,20 @@ int adin1110_reg_update(struct adin1110_desc *desc, uint16_t addr,
 			uint32_t mask, uint32_t data)
 {
 	uint32_t val;
-	int ret;
+	int ret = adin1110_access_begin(desc);
 
-	ret = adin1110_reg_read(desc, addr, &val);
 	if (ret)
 		return ret;
 
-	val &= ~mask;
-	val |= mask & data;
+	ret = adin1110_reg_read(desc, addr, &val);
+	if (!ret) {
+		val &= ~mask;
+		val |= mask & data;
+		ret = adin1110_reg_write(desc, addr, val);
+	}
 
-	return adin1110_reg_write(desc, addr, val);
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
