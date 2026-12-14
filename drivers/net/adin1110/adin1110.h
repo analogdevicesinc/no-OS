@@ -747,6 +747,10 @@ int adin1110_write_fifo_egress(struct adin1110_desc *, uint32_t,
 int adin1110_read_fifo(struct adin1110_desc *, uint32_t,
 		       struct adin1110_eth_buff *);
 
+		       /* Read a frame of one priority from the RX FIFO. */
+int adin1110_read_fifo_prio(struct adin1110_desc *, uint32_t, bool,
+			    struct adin1110_eth_buff *);
+			    
 /* Get a TX frame buffer to fill in place (OPEN Alliance mode only) */
 int adin1110_get_tx_frame(struct adin1110_desc *,
 			  struct oa_tc6_frame_buffer **);

@@ -9,20 +9,65 @@
 *******************************************************************************/
 
 #include <errno.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
-#include "no_os_spi.h"
 #include "adin1110.h"
-#include "no_os_alloc.h"
+#include "capi_alloc.h"
 #include "no_os_crc8.h"
 #include "no_os_delay.h"
 #include "no_os_util.h"
-#if defined(CONFIG_CAPI_SPI)
 #include "capi_spi.h"
-#endif
+#include "capi_time.h"
 
 #define ADIN1110_CRC_POLYNOMIAL	0x7
+/* A full ADIN1110_BUFF_LEN burst takes ~0.5 ms at 25 MHz */
+#define ADIN1110_STD_SPI_BUS_TIMEOUT_US	10000
+#define ADIN1110_LINK_POLL_INTERVAL_US 500000u
+#define ADIN1110_LINK_POLL_INTERVAL_PASSES 256u
+#define ADIN1110_MI_STATUS_REG 0x1
+#define ADIN1110_MI_STATUS_LINK_MASK NO_OS_BIT(2)
+#define ADIN1110_MAX_ONGOING_TRANSFER	200000u
+
+/**
+ * @brief Driver-internal: storage and state of one queued Generic SPI frame.
+ */
+struct adin1110_frame {
+	/* SPI and FIFO headers are built here, so data[] is sent and received in place */
+	uint8_t hdr[ADIN1110_FRAME_HDR_ROOM];
+	/* Frame bytes, then the FCS and the 4 byte alignment padding */
+	uint8_t data[ADIN1110_FRAME_BUFF_SIZE];
+	/* Frame reported to the application; payload points to &data[ADIN1110_ETH_HDR_LEN] */
+	struct adin1110_eth_buff eth_buf;
+	/* TX: TTSCx register pair to capture the egress time stamp into */
+	enum adin1110_mac_egress_capture egress_capt;
+	/* TX: ports still to be written, 2 for a frame sent to both ports */
+	uint8_t tx_ports_left;
+	/* The SPI transfer of this frame failed: reported with the error event, not delivered */
+	bool has_xfer_error;
+};
+
+struct adin1110_std_spi_device {
+	struct adin1110_desc desc;
+	struct adin1110_frame *tx_pending_entries[ADIN1110_TX_QUEUE_LEN];
+	struct adin1110_frame *tx_available_entries[ADIN1110_TX_QUEUE_LEN];
+	struct adin1110_frame *rx_empty_entries[ADIN1110_RX_QUEUE_LEN];
+	struct adin1110_frame *rx_hp_empty_entries[ADIN1110_RX_HP_QUEUE_LEN];
+	struct adin1110_frame *rx_received_entries[ADIN2111_PORTS][ADIN1110_RX_QUEUE_LEN];
+	struct adin1110_frame *rx_hp_received_entries[ADIN2111_PORTS][ADIN1110_RX_HP_QUEUE_LEN];
+};
+
+_Static_assert(offsetof(struct adin1110_frame, data) ==
+	       ADIN1110_FRAME_HDR_ROOM,
+	       "frame data must directly follow its header room");
+_Static_assert(ADIN1110_FRAME_HDR_ROOM >= ADIN1110_RD_HEADER_LEN +
+	       ADIN1110_CRC_LEN + ADIN1110_FRAME_HEADER_LEN +
+	       ADIN1110_RX_TS_MAX_LEN,
+	       "no room for the FIFO header in front of the frame data");
+
+static int adin1110_std_spi_poll(struct adin1110_desc *desc);
+static int adin1110_mac_prepare(struct adin1110_desc *desc);
 
 NO_OS_DECLARE_CRC8_TABLE(_crc_table);
 
@@ -42,33 +87,209 @@ static struct _adin1110_priv driver_data[2] = {
 	},
 };
 
+/* CRC-32 lookup table */
+static const uint32_t adin1110_fcs_table[256] = {
+	0x00000000, 0x77073096, 0xEE0E612C, 0x990951BA, 0x076DC419, 0x706AF48F,
+	0xE963A535, 0x9E6495A3, 0x0EDB8832, 0x79DCB8A4, 0xE0D5E91E, 0x97D2D988,
+	0x09B64C2B, 0x7EB17CBD, 0xE7B82D07, 0x90BF1D91, 0x1DB71064, 0x6AB020F2,
+	0xF3B97148, 0x84BE41DE, 0x1ADAD47D, 0x6DDDE4EB, 0xF4D4B551, 0x83D385C7,
+	0x136C9856, 0x646BA8C0, 0xFD62F97A, 0x8A65C9EC, 0x14015C4F, 0x63066CD9,
+	0xFA0F3D63, 0x8D080DF5, 0x3B6E20C8, 0x4C69105E, 0xD56041E4, 0xA2677172,
+	0x3C03E4D1, 0x4B04D447, 0xD20D85FD, 0xA50AB56B, 0x35B5A8FA, 0x42B2986C,
+	0xDBBBC9D6, 0xACBCF940, 0x32D86CE3, 0x45DF5C75, 0xDCD60DCF, 0xABD13D59,
+	0x26D930AC, 0x51DE003A, 0xC8D75180, 0xBFD06116, 0x21B4F4B5, 0x56B3C423,
+	0xCFBA9599, 0xB8BDA50F, 0x2802B89E, 0x5F058808, 0xC60CD9B2, 0xB10BE924,
+	0x2F6F7C87, 0x58684C11, 0xC1611DAB, 0xB6662D3D, 0x76DC4190, 0x01DB7106,
+	0x98D220BC, 0xEFD5102A, 0x71B18589, 0x06B6B51F, 0x9FBFE4A5, 0xE8B8D433,
+	0x7807C9A2, 0x0F00F934, 0x9609A88E, 0xE10E9818, 0x7F6A0DBB, 0x086D3D2D,
+	0x91646C97, 0xE6635C01, 0x6B6B51F4, 0x1C6C6162, 0x856530D8, 0xF262004E,
+	0x6C0695ED, 0x1B01A57B, 0x8208F4C1, 0xF50FC457, 0x65B0D9C6, 0x12B7E950,
+	0x8BBEB8EA, 0xFCB9887C, 0x62DD1DDF, 0x15DA2D49, 0x8CD37CF3, 0xFBD44C65,
+	0x4DB26158, 0x3AB551CE, 0xA3BC0074, 0xD4BB30E2, 0x4ADFA541, 0x3DD895D7,
+	0xA4D1C46D, 0xD3D6F4FB, 0x4369E96A, 0x346ED9FC, 0xAD678846, 0xDA60B8D0,
+	0x44042D73, 0x33031DE5, 0xAA0A4C5F, 0xDD0D7CC9, 0x5005713C, 0x270241AA,
+	0xBE0B1010, 0xC90C2086, 0x5768B525, 0x206F85B3, 0xB966D409, 0xCE61E49F,
+	0x5EDEF90E, 0x29D9C998, 0xB0D09822, 0xC7D7A8B4, 0x59B33D17, 0x2EB40D81,
+	0xB7BD5C3B, 0xC0BA6CAD, 0xEDB88320, 0x9ABFB3B6, 0x03B6E20C, 0x74B1D29A,
+	0xEAD54739, 0x9DD277AF, 0x04DB2615, 0x73DC1683, 0xE3630B12, 0x94643B84,
+	0x0D6D6A3E, 0x7A6A5AA8, 0xE40ECF0B, 0x9309FF9D, 0x0A00AE27, 0x7D079EB1,
+	0xF00F9344, 0x8708A3D2, 0x1E01F268, 0x6906C2FE, 0xF762575D, 0x806567CB,
+	0x196C3671, 0x6E6B06E7, 0xFED41B76, 0x89D32BE0, 0x10DA7A5A, 0x67DD4ACC,
+	0xF9B9DF6F, 0x8EBEEFF9, 0x17B7BE43, 0x60B08ED5, 0xD6D6A3E8, 0xA1D1937E,
+	0x38D8C2C4, 0x4FDFF252, 0xD1BB67F1, 0xA6BC5767, 0x3FB506DD, 0x48B2364B,
+	0xD80D2BDA, 0xAF0A1B4C, 0x36034AF6, 0x41047A60, 0xDF60EFC3, 0xA867DF55,
+	0x316E8EEF, 0x4669BE79, 0xCB61B38C, 0xBC66831A, 0x256FD2A0, 0x5268E236,
+	0xCC0C7795, 0xBB0B4703, 0x220216B9, 0x5505262F, 0xC5BA3BBE, 0xB2BD0B28,
+	0x2BB45A92, 0x5CB36A04, 0xC2D7FFA7, 0xB5D0CF31, 0x2CD99E8B, 0x5BDEAE1D,
+	0x9B64C2B0, 0xEC63F226, 0x756AA39C, 0x026D930A, 0x9C0906A9, 0xEB0E363F,
+	0x72076785, 0x05005713, 0x95BF4A82, 0xE2B87A14, 0x7BB12BAE, 0x0CB61B38,
+	0x92D28E9B, 0xE5D5BE0D, 0x7CDCEFB7, 0x0BDBDF21, 0x86D3D2D4, 0xF1D4E242,
+	0x68DDB3F8, 0x1FDA836E, 0x81BE16CD, 0xF6B9265B, 0x6FB077E1, 0x18B74777,
+	0x88085AE6, 0xFF0F6A70, 0x66063BCA, 0x11010B5C, 0x8F659EFF, 0xF862AE69,
+	0x616BFFD3, 0x166CCF45, 0xA00AE278, 0xD70DD2EE, 0x4E048354, 0x3903B3C2,
+	0xA7672661, 0xD06016F7, 0x4969474D, 0x3E6E77DB, 0xAED16A4A, 0xD9D65ADC,
+	0x40DF0B66, 0x37D83BF0, 0xA9BCAE53, 0xDEBB9EC5, 0x47B2CF7F, 0x30B5FFE9,
+	0xBDBDF21C, 0xCABAC28A, 0x53B39330, 0x24B4A3A6, 0xBAD03605, 0xCDD70693,
+	0x54DE5729, 0x23D967BF, 0xB3667A2E, 0xC4614AB8, 0x5D681B02, 0x2A6F2B94,
+	0xB40BBE37, 0xC30C8EA1, 0x5A05DF1B, 0x2D02EF8D,
+};
+
 /**
- * @brief Full duplex generic SPI transfer of the frame buffer, in place.
+ * @brief Compute the Ethernet FCS of a frame.
+ * @param buf - the frame, without FCS
+ * @param len - its length
+ * @return the FCS, sent least significant byte first
+ */
+static uint32_t adin1110_calc_fcs(const uint8_t *buf, uint32_t len)
+{
+	uint32_t crc = 0xFFFFFFFF;
+
+	while (len--)
+		crc = adin1110_fcs_table[(crc ^ *buf++) & 0xFF] ^ (crc >> 8);
+
+	return ~crc;
+}
+
+/**
+ * @brief Check the FCS that follows the len frame bytes.
+ * @param buf - the frame, followed by its FCS
+ * @param len - the frame length, without FCS
+ * @return true if the FCS matches the frame
+ */
+static bool adin1110_fcs_ok(uint8_t *buf, uint32_t len)
+{
+	return adin1110_calc_fcs(buf, len) == no_os_get_unaligned_le32(&buf[len]);
+}
+
+/**
+ * @brief TX_FSIZE of a frame: padded to the minimum length, the host FCS
+ *        with sw_fcs, and the frame header.
  * @param desc - the device descriptor
+ * @param len - the frame length, without FCS
+ * @return the TX_FSIZE value
+ */
+static uint32_t adin1110_tx_fsize(struct adin1110_desc *desc, uint32_t len)
+{
+	return no_os_max(len, (uint32_t)ADIN1110_ETH_MIN_LEN) +
+	       (desc->sw_fcs ? ADIN1110_FCS_LEN : 0) + ADIN1110_FRAME_HEADER_LEN;
+}
+
+/**
+ * @brief Check whether a frame is in the high priority part of rx_frames.
+ * @param desc - the device descriptor
+ * @param frame - the frame
+ * @return true if the frame belongs to the high priority queue
+ */
+static bool adin1110_is_in_rx_hp_queue(struct adin1110_desc *desc,
+				  struct adin1110_frame *frame)
+{
+	return desc->rx_hi_prio && desc->rx_frames &&
+	       frame >= &desc->rx_frames[ADIN1110_RX_QUEUE_LEN];
+}
+
+/**
+ * @brief Check whether a free RX buffer of either priority is available.
+ * @param std_spi_desc - the Standard SPI state
+ * @return true if a free buffer is available
+ */
+static bool adin1110_std_spi_rx_avail(struct adin1110_std_spi *std_spi_desc)
+{
+	return !adin1110_queue_empty(&std_spi_desc->rx_empty_q) ||
+	       !adin1110_queue_empty(&std_spi_desc->rx_hp_empty_q);
+}
+
+/**
+ * @brief Start of a FIFO transaction whose frame data is frame->data[0].
+ * @param frame - the frame
+ * @param hdr_len - length of the FIFO header in front of the data
+ * @return pointer to the start of the transaction in the header room
+ */
+static uint8_t *adin1110_frame_xfer_start(struct adin1110_frame *frame,
+					  uint32_t hdr_len)
+{
+	/* hdr sits right before data, so the hdr_len bytes end at data[0] */
+	return &frame->hdr[ADIN1110_FRAME_HDR_ROOM - hdr_len];
+}
+
+
+/**
+ * @brief Wait for an in-flight Standard SPI FIFO burst to release the bus.
+ *        A burst whose completion never arrives is aborted and left marked
+ *        done with an error, for adin1110_std_spi_complete() to finish.
+ * @param desc - the device descriptor
+ * @return 0 once the bus is free, -ETIMEDOUT if the burst was aborted
+ */
+static int adin1110_access_begin(struct adin1110_desc *desc)
+{
+	if (!desc)
+		return -EINVAL;
+
+	if (desc->ongoing_transfer == ADIN1110_MAX_ONGOING_TRANSFER)
+		return -EBUSY;
+
+	/* Mark one more register access in progress */
+	desc->ongoing_transfer++;
+	return 0;
+}
+
+/**
+ * @brief End a register access started by adin1110_access_begin().
+ * @param desc - the device descriptor
+ */
+static void adin1110_access_end(struct adin1110_desc *desc)
+{
+	/* One access done; if none are left, deferred poll work can run */
+	desc->ongoing_transfer--;
+	if (!desc->ongoing_transfer && desc->service_pending &&
+	    desc->service_scheduler.request)
+		desc->service_scheduler.request(desc->service_scheduler.context, 0);
+}
+
+/**
+ * @brief Wait until the Standard SPI bus is free, aborting a stuck burst on timeout.
+ * @param desc - the device descriptor
+ * @return 0 once the bus is free, -ETIMEDOUT if the burst was aborted
+ */
+static int adin1110_std_spi_bus_wait(struct adin1110_desc *desc)
+{
+	uint32_t waited_us = 0;
+
+	while (desc->std_spi.xfer != ADIN1110_STD_SPI_XFER_NONE &&
+	       !desc->std_spi.xfer_done) {
+		if (waited_us >= ADIN1110_STD_SPI_BUS_TIMEOUT_US) {
+			capi_spi_abort_async(desc->comm_desc);
+			return -ETIMEDOUT;
+		}
+
+		capi_wait_ms(1);
+		waited_us++;
+	}
+	return 0;
+}
+
+/**
+ * @brief Full duplex Standard SPI transfer of a buffer, in place.
+ * @param desc - the device descriptor
+ * @param buf - the buffer to transfer
  * @param len - number of bytes
  * @return 0 in case of success, negative error code otherwise
  */
-static int adin1110_spi_xfer(struct adin1110_desc *desc, uint32_t len)
+static int adin1110_spi_xfer(struct adin1110_desc *desc, uint8_t *buf,
+			     uint32_t len)
 {
-	struct no_os_spi_msg msg = {
-		.tx_buff = desc->data,
-		.rx_buff = desc->data,
-		.bytes_number = len,
-		.cs_change = 1,
-	};
-#if defined(CONFIG_CAPI_SPI)
 	struct capi_spi_transfer xfer = {
-		.tx_buf = desc->data,
-		.rx_buf = desc->data,
+		.tx_buf = buf,
+		.rx_buf = buf,
 		.tx_size = len,
 		.rx_size = len,
 	};
+	int ret;
 
-	if (desc->comm_desc)
-		return capi_spi_transceive(desc->comm_desc, &xfer);
-#endif
+	ret = adin1110_std_spi_bus_wait(desc);
+	if (ret)
+		return ret;
 
-	return no_os_spi_transfer(desc->no_os_comm_desc, &msg, 1);
+	return capi_spi_transceive(desc->comm_desc, &xfer);
 }
 
 /**
@@ -815,77 +1036,102 @@ int adin1110_put_rx_frame(struct adin1110_desc *desc,
  * @param eth_buff - the frame to be transmitted.
  * @return 0 in case of success, negative error code otherwise
  */
+/**
+ * @brief Write a frame to the TX FIFO. In Standard SPI async mode the frame is
+ *        copied into a driver TX frame and sent over DMA after the call
+ *        returns.
+ * @param desc - the device descriptor
+ * @param port - the port for the frame to be transmitted on.
+ * @param eth_buff - the frame to be transmitted.
+ * @return 0 in case of success, -EAGAIN if there is no room for the frame,
+ *         negative error code otherwise
+ */
 int adin1110_write_fifo(struct adin1110_desc *desc, uint32_t port,
 			struct adin1110_eth_buff *eth_buff)
 {
-	uint32_t header_len = ADIN1110_WR_HEADER_LEN;
+	return adin1110_write_fifo_egress(desc, port, eth_buff,
+					  ADIN1110_MAC_EGRESS_CAPTURE_NONE);
+}
+
+/**
+ * @brief Write a frame to the TX FIFO, asking the MAC to capture its egress
+ *        time stamp into a TTSCx register pair.
+ * @param desc - the device descriptor
+ * @param port - the port for the frame to be transmitted on.
+ * @param eth_buff - the frame to be transmitted.
+ * @param egress_capt - TTSCx register pair, ADIN1110_MAC_EGRESS_CAPTURE_NONE
+ *                      for none
+ * @return 0 in case of success, -EAGAIN if there is no room for the frame,
+ *         negative error code otherwise
+ */
+int adin1110_write_fifo_egress(struct adin1110_desc *desc, uint32_t port,
+			       struct adin1110_eth_buff *eth_buff,
+			       enum adin1110_mac_egress_capture egress_capt)
+{
+	uint32_t header_len;
 	uint32_t frame_offset;
-	uint32_t padding = 0;
+	uint32_t padding;
 	uint32_t padded_len;
 	uint32_t round_len;
 	uint32_t tx_space;
 	int ret;
 
-	if (port >= driver_data[desc->chip_type].num_ports)
+	if (!desc || !eth_buff)
 		return -EINVAL;
+	if (port >= driver_data[desc->chip_type].num_ports ||
+	    egress_capt > ADIN1110_MAC_EGRESS_CAPTURE_C)
+		return -EINVAL;
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
 
 #if defined(CONFIG_OA_TC6)
 	if (desc->oa_tc6_spi) {
-		struct oa_tc6_frame_buffer *oa_frame_buffer;
-
-		if (eth_buff->len > sizeof(oa_frame_buffer->data))
-			return -EINVAL;
-
-		ret = adin1110_get_tx_frame(desc, &oa_frame_buffer);
-		if (ret)
-			return ret;
-
-		frame_offset = 0;
-		memcpy(&oa_frame_buffer->data[frame_offset], (void *)&eth_buff->mac_dest[0],
-		       ADIN1110_ETH_HDR_LEN);
-		frame_offset += ADIN1110_ETH_HDR_LEN;
-		memcpy(&oa_frame_buffer->data[frame_offset], eth_buff->payload,
-		       eth_buff->len - ADIN1110_ETH_HDR_LEN);
-		oa_frame_buffer->len = eth_buff->len;
-
-		return adin1110_send_frame(desc, port, oa_frame_buffer);
+		ret = adin1110_oa_write_frame(desc, port, eth_buff, egress_capt,
+					      true);
+		goto out;
 	}
 #endif
 
-	/* The minimum frame length is 64 bytes */
-	if (eth_buff->len + ADIN1110_FCS_LEN < 64)
-		padding = 64 - (eth_buff->len + ADIN1110_FCS_LEN);
+	if (desc->std_spi_async) {
+		ret = adin1110_std_spi_write_fifo_async(desc, port, eth_buff,
+							egress_capt, false);
+		goto out;
+	}
 
-	padded_len = eth_buff->len + padding + ADIN1110_FRAME_HEADER_LEN;
+	/* The minimum frame length is 64 bytes, FCS included */
+	padding = no_os_max(eth_buff->len, (uint32_t)ADIN1110_ETH_MIN_LEN) -
+		  eth_buff->len;
+	padded_len = adin1110_tx_fsize(desc, eth_buff->len);
 
 	/** Align the frame length to 4 bytes */
 	round_len = no_os_align(padded_len, 4);
 
+	ret = adin1110_std_spi_flush(desc);
+	if (ret)
+		goto out;
+
 	ret = adin1110_reg_read(desc, ADIN1110_TX_SPACE_REG, &tx_space);
 	if (ret)
-		return ret;
+		goto out;
 
 	/*
 	 * Check if there is enough space for the frame in the TX FIFO.
 	 * The tx_space value is expressed in 16 bit words.
 	 */
-	if (padded_len > 2 * (tx_space - ADIN1110_FRAME_HEADER_LEN))
-		return -EAGAIN;
+	if (padded_len > 2 * (tx_space - ADIN1110_FRAME_HEADER_LEN)) {
+		ret = -EAGAIN;
+		goto out;
+	}
 
 	ret = adin1110_reg_write(desc, ADIN1110_TX_FSIZE_REG, padded_len);
 	if (ret)
-		return ret;
+		goto out;
 
-	no_os_put_unaligned_be16(ADIN1110_TX_REG, &desc->data[0]);
-	desc->data[0] |= ADIN1110_SPI_CD | ADIN1110_SPI_RW;
-
-	if (desc->append_crc) {
-		desc->data[2] = no_os_crc8(_crc_table, desc->data, 2, 0);
-		header_len++;
-	}
-
-	/* Set the port on which to send the frame */
-	no_os_put_unaligned_be16(port, &desc->data[header_len]);
+	header_len = adin1110_std_fifo_hdr(desc, desc->data, ADIN1110_TX_REG, true,
+				       no_os_field_prep(ADIN1110_FRAME_HDR_PORT, port) |
+				       no_os_field_prep(ADIN1110_FRAME_HDR_EGRESS_CAPT,
+							egress_capt));
 	frame_offset = header_len + ADIN1110_FRAME_HEADER_LEN;
 
 	memcpy(&desc->data[frame_offset], (void *)&eth_buff->mac_dest[0],
@@ -893,8 +1139,22 @@ int adin1110_write_fifo(struct adin1110_desc *desc, uint32_t port,
 	frame_offset += ADIN1110_ETH_HDR_LEN;
 	memcpy(&desc->data[frame_offset], eth_buff->payload,
 	       eth_buff->len - ADIN1110_ETH_HDR_LEN);
+	frame_offset += eth_buff->len - ADIN1110_ETH_HDR_LEN;
+	memset(&desc->data[frame_offset], 0,
+	       header_len + round_len - frame_offset);
 
-	return adin1110_spi_xfer(desc, round_len + header_len);
+	if (desc->sw_fcs) {
+		frame_offset = header_len + ADIN1110_FRAME_HEADER_LEN;
+		no_os_put_unaligned_le32(adin1110_calc_fcs(&desc->data[frame_offset],
+						      eth_buff->len + padding),
+					 &desc->data[frame_offset + eth_buff->len + padding]);
+	}
+
+	ret = adin1110_spi_xfer(desc, desc->data, round_len + header_len);
+out:
+	adin1110_record_error(desc, ret);
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
