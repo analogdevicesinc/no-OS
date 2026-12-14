@@ -199,6 +199,119 @@ static bool adin1110_std_spi_rx_avail(struct adin1110_std_spi *std_spi_desc)
 }
 
 /**
+ * @brief ADIN2111: remember the port a source MAC was received on, for
+ *        ADIN2111_TX_PORT_AUTO. A full table replaces its entries in turn.
+ * @param desc - the device descriptor
+ * @param src - the source MAC address of a received frame
+ * @param port - the port it was received on
+ */
+static void dynamic_table_learn(struct adin1110_desc *desc, const uint8_t *src,
+			       uint32_t port)
+{
+	int32_t first_empty = -1;
+	uint32_t idx_table;
+
+	/* Only ADIN2111 forwards, and group (multicast) sources are not learned */
+	if (desc->chip_type != ADIN2111 || (src[0] & 1))
+		return;
+
+	for (idx_table = 0; idx_table < ADIN2111_FWD_TABLE_SIZE; idx_table++) {
+		if (desc->fwd[idx_table].age) {
+			if (!memcmp(desc->fwd[idx_table].mac_address, src,
+				    ADIN1110_ETH_ALEN)) {
+				desc->fwd[idx_table].from_port = port;
+				desc->fwd[idx_table].refresh = 1;
+				return;
+			}
+		} else if (first_empty < 0) {
+			first_empty = idx_table;
+		}
+	}
+
+	if (first_empty < 0) {
+		first_empty = desc->fwd_next;
+		desc->fwd_next = (desc->fwd_next + 1) % ADIN2111_FWD_TABLE_SIZE;
+	}
+
+	desc->fwd[first_empty].from_port = port;
+	memcpy(desc->fwd[first_empty].mac_address, src, ADIN1110_ETH_ALEN);
+	desc->fwd[first_empty].age = ADIN2111_FWD_MAX_AGE;
+	desc->fwd[first_empty].refresh = 0;
+}
+
+/**
+ * @brief ADIN2111: find the port a destination MAC was last received on.
+ * @param desc - the device descriptor
+ * @param dest - the destination MAC address
+ * @param port - the port
+ * @return 0 in case of success, -ENOENT if the address is not in the table
+ */
+int adin2111_fwd_lookup(struct adin1110_desc *desc, const uint8_t *dest,
+			uint32_t *port)
+{
+	uint32_t idx_table;
+
+	if (!desc || !dest || !port)
+		return -EINVAL;
+
+	/* Check every entry for this MAC */
+	for (idx_table = 0; idx_table < ADIN2111_FWD_TABLE_SIZE; idx_table++) {
+		/* Entry in use with this MAC: report its port */
+		if (desc->fwd[idx_table].age &&
+		    !memcmp(desc->fwd[idx_table].mac_address, dest, ADIN1110_ETH_ALEN)) {
+			*port = desc->fwd[idx_table].from_port;
+			return 0;
+		}
+	}
+
+	/* Not in the table, or its age is 0 */
+	return -ENOENT;
+}
+
+/**
+ * @brief ADIN2111: age tick for the forwarding table. Call periodically.
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin2111_fwd_age_tick(struct adin1110_desc *desc)
+{
+	uint32_t idx_table;
+
+	if (!desc)
+		return -EINVAL;
+
+	/* Refreshed entries get a full age again, others count down */
+	for (idx_table = 0; idx_table < ADIN2111_FWD_TABLE_SIZE; idx_table++) {
+		if (desc->fwd[idx_table].refresh) {
+			desc->fwd[idx_table].age = ADIN2111_FWD_MAX_AGE;
+			desc->fwd[idx_table].refresh = 0;
+		} else if (desc->fwd[idx_table].age > 0) {
+			desc->fwd[idx_table].age--;
+		}
+	}
+
+	return 0;
+}
+
+/**
+ * @brief ADIN2111: empty the forwarding table.
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin2111_fwd_clear(struct adin1110_desc *desc)
+{
+	if (!desc)
+		return -EINVAL;
+
+	/* Zero every entry: age 0 marks it free */
+	memset(desc->fwd, 0, sizeof(desc->fwd));
+	/* The next full-table overwrite starts at entry 0 */
+	desc->fwd_next = 0;
+
+	return 0;
+}
+
+/**
  * @brief Start of a FIFO transaction whose frame data is frame->data[0].
  * @param frame - the frame
  * @param hdr_len - length of the FIFO header in front of the data
