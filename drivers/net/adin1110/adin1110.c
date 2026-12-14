@@ -1580,6 +1580,161 @@ static void adin1110_std_spi_notify_status(struct adin1110_desc *desc,
 }
 
 /**
+ * @brief Read a port's flagged egress time stamps before the flags are
+ *        cleared.
+ * @param desc - the device descriptor
+ * @param flags - the port's status register capture flags
+ * @param port - the port whose capture bank to read
+ * @param status - takes the time stamps
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin1110_read_egress_ts(struct adin1110_desc *desc, uint32_t flags,
+				   uint32_t port,
+				   struct adin1110_status *status)
+{
+	bool is_port2 = port == ADIN2111_PORT_2;
+	uint32_t base = is_port2 ? ADIN2111_P2_TTSCAH_REG : ADIN1110_TTSCAH_REG;
+	uint32_t captures = is_port2 ? no_os_field_get(ADIN2111_P2_TTSCA_MASK, flags) :
+			    no_os_field_get(ADIN1110_STATUS0_TTSCA_MASK, flags);
+	struct adin1110_mac_ts_timespec *timestamps = is_port2 ? status->p2_egress_ts :
+		status->egress_ts;
+	uint32_t high, low;
+	uint32_t i;
+	int ret;
+
+	for (i = 0; i < NO_OS_ARRAY_SIZE(status->egress_ts); i++) {
+		if (!(captures & NO_OS_BIT(i)))
+			continue;
+
+		ret = adin1110_reg_read(desc, base + 2 * i, &high);
+		if (ret)
+			return ret;
+
+		ret = adin1110_reg_read(desc, base + 2 * i + 1, &low);
+		if (ret)
+			return ret;
+
+		ret = adin1110_mac_ts_convert(low, high,
+					      desc->mac_desc->timestamp_format,
+					      &timestamps[i]);
+		if (ret)
+			return ret;
+	}
+
+	return 0;
+}
+
+/**
+ * @brief Read and clear the interrupt status after nINT was asserted, and
+ *        report the unmasked sources: link change, timestamp capture, errors,
+ *        reset complete and PHY interrupts.
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin1110_std_spi_service_irq(struct adin1110_desc *desc)
+{
+	struct adin1110_std_spi *std_spi_desc = &desc->std_spi;
+	struct adin1110_status *st = &std_spi_desc->status;
+	uint32_t rx_bits = ADIN1110_RX_RDY | ADIN1110_RX_RDY_HI |
+			   ADIN2111_P2_RX_RDY | ADIN2111_P2_RX_RDY_HI;
+	uint32_t status0, status1;
+	uint32_t pending0, pending1;
+	uint16_t irq_status, subsys_status;
+	uint32_t port;
+	int ret;
+
+	ret = adin1110_reg_read(desc, ADIN1110_STATUS0_REG, &status0);
+	if (ret)
+		return ret;
+
+	ret = adin1110_reg_read(desc, ADIN1110_STATUS1_REG, &status1);
+	if (ret)
+		return ret;
+
+	pending0 = status0 & ~std_spi_desc->imask0;
+	pending1 = status1 & ~std_spi_desc->imask1;
+
+	st->status0 = status0;
+	st->status1 = status1;
+	st->phy_status[0] = 0;
+	st->phy_status[1] = 0;
+
+	/* The PHY status registers clear on read, which releases PHYINT */
+	for (port = 0; port < driver_data[desc->chip_type].num_ports; port++) {
+		if (!(port ? pending1 & ADIN2111_P2_PHYINT :
+		      pending0 & ADIN1110_STATUS0_PHYINT))
+			continue;
+
+		ret = adin1110_mdio_read_c45(desc, ADIN1110_MDIO_PHY_ID(port), 0x1E,
+					     ADIN1110_CRSM_IRQ_STATUS_REG,
+					     &irq_status);
+		if (ret)
+			return ret;
+
+		ret = adin1110_mdio_read_c45(desc, ADIN1110_MDIO_PHY_ID(port), 0x1F,
+					     ADIN1110_PHY_SUBSYS_IRQ_STATUS_REG,
+					     &subsys_status);
+		if (ret)
+			return ret;
+
+		st->phy_status[port] = irq_status | ((uint32_t)subsys_status << 16);
+	}
+
+	if (pending0 & ADIN1110_STATUS0_TTSCA_MASK) {
+		ret = adin1110_read_egress_ts(desc, pending0, ADIN2111_PORT_1, st);
+		if (ret)
+			return ret;
+	}
+
+	if (desc->chip_type == ADIN2111 && (pending1 & ADIN2111_P2_TTSCA_MASK)) {
+		ret = adin1110_read_egress_ts(desc, pending1, ADIN2111_PORT_2, st);
+		if (ret)
+			return ret;
+	}
+
+	status0 &= ~(std_spi_desc->imask0 & ADIN1110_STATUS0_TTSCA_MASK);
+	if (desc->chip_type == ADIN2111)
+		status1 &= ~(std_spi_desc->imask1 & ADIN2111_P2_TTSCA_MASK);
+
+	/* Write 1 to clear. RX_RDY follows the FIFO level, the drain clears it */
+	if (status0) {
+		ret = adin1110_reg_write(desc, ADIN1110_STATUS0_REG, status0);
+		if (ret)
+			return ret;
+	}
+
+	if (status1 & ~(rx_bits | ADIN1110_LINK_STATE_MASK)) {
+		ret = adin1110_reg_write(desc, ADIN1110_STATUS1_REG,
+					 status1 & ~rx_bits);
+		if (ret)
+			return ret;
+	}
+
+	/* RX_RDY is cleared once the drain finds the FIFO empty */
+	if (status1 & ADIN1110_RX_RDY)
+		std_spi_desc->rx_rdy |= NO_OS_BIT(0);
+	if (desc->chip_type == ADIN2111 && (status1 & ADIN2111_P2_RX_RDY))
+		std_spi_desc->rx_rdy |= NO_OS_BIT(1);
+
+	if ((pending1 & ADIN1110_LINK_CHANGE) ||
+	    (desc->chip_type == ADIN2111 &&
+	     (((st->phy_status[0] | st->phy_status[1]) >> 16) &
+	      ADIN1110_PHY_LINK_STAT_CHNG)))
+		adin1110_std_spi_notify_status(desc, ADIN1110_EVT_LINK_CHANGE);
+
+	if ((pending0 & ADIN1110_STATUS0_TTSCA_MASK) ||
+	    (pending1 & ADIN2111_P2_TTSCA_MASK))
+		adin1110_std_spi_notify_status(desc, ADIN1110_EVT_TIMESTAMP_RDY);
+
+	/* Like the unofficial driver, fires even if a specific event did */
+	if (pending0 || (pending1 & ~(rx_bits | ADIN1110_TX_RDY_IRQ)))
+		adin1110_std_spi_notify_status(desc, ADIN1110_EVT_STATUS);
+
+	return 0;
+}
+
+
+/**
  * @brief Notify the driver that the device asserted its interrupt line.
  *
  * Safe to call from an ISR. In OPEN Alliance mode the next datapath poll
