@@ -113,6 +113,15 @@ The header is vendor-neutral. Backends are per transceiver family, not per
 platform: one platform can carry several families. ``CAPI_XCVR`` selects
 ``CAPI_ALLOC`` and ``CAPI_TIME``, which the backends use.
 
+The JESD204 link cores (``drivers/axi_core/jesd204``) take an optional
+transceiver handle in their init parameters (``xcvr``) and bring the
+transceiver up through it during the JESD204 state machine.
+``xcvr_refclk_op`` and ``xcvr_release_op`` pick the JESD204 state for each
+step: ``JESD204_OP_LINK_PRE_SETUP``, ``_LINK_SETUP``, ``_CLOCKS_ENABLE`` or
+``_LINK_ENABLE``. Left at 0, the receiver does both at ``LINK_SETUP``, and
+the transmitter is released at ``LINK_PRE_SETUP`` and gets its reference
+clock at ``LINK_SETUP``.
+
 Cache maintenance (``capi_cache``)
 ----------------------------------
 

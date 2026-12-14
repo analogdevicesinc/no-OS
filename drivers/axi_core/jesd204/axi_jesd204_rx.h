@@ -24,6 +24,10 @@ struct jesd204_rx_config {
 	uint8_t subclass_version;
 };
 
+#ifdef CONFIG_CAPI_XCVR
+struct capi_xcvr_handle;
+#endif
+
 /**
  * @struct jesd204_rx
  * @brief JESD204B/C Receive Peripheral Device Structure.
@@ -61,6 +65,14 @@ struct axi_jesd204_rx {
 	struct no_os_gpio_desc *gt_reset_pll;
 	struct no_os_gpio_desc *gt_reset_dp;
 	struct no_os_gpio_desc *gt_reset_done;
+#ifdef CONFIG_CAPI_XCVR
+	/** Optional CAPI transceiver */
+	struct capi_xcvr_handle *xcvr;
+	/** JESD204 state at which the transceiver reference clock is enabled */
+	enum jesd204_dev_op xcvr_refclk_op;
+	/** JESD204 state at which the transceiver is released from reset */
+	enum jesd204_dev_op xcvr_release_op;
+#endif
 };
 
 /**
@@ -88,6 +100,21 @@ struct jesd204_rx_init {
 	struct no_os_gpio_init_param *gt_reset_pll;
 	struct no_os_gpio_init_param *gt_reset_dp;
 	struct no_os_gpio_init_param *gt_reset_done;
+#ifdef CONFIG_CAPI_XCVR
+	/** Optional CAPI transceiver */
+	struct capi_xcvr_handle *xcvr;
+	/**
+	 * JESD204 state at which the transceiver reference clock is enabled:
+	 * JESD204_OP_LINK_PRE_SETUP, _LINK_SETUP, _CLOCKS_ENABLE or
+	 * _LINK_ENABLE. 0 selects LINK_SETUP.
+	 */
+	enum jesd204_dev_op xcvr_refclk_op;
+	/**
+	 * JESD204 state at which the transceiver is released from reset, from
+	 * the same set. 0 selects LINK_SETUP.
+	 */
+	enum jesd204_dev_op xcvr_release_op;
+#endif
 };
 
 /** JESD204 RX Lane Clock Enable */
