@@ -1598,25 +1598,27 @@ static int adin1110_read_egress_ts(struct adin1110_desc *desc, uint32_t flags,
 			    no_os_field_get(ADIN1110_STATUS0_TTSCA_MASK, flags);
 	struct adin1110_mac_ts_timespec *timestamps = is_port2 ? status->p2_egress_ts :
 		status->egress_ts;
-	uint32_t high, low;
-	uint32_t i;
+	uint32_t ts_high;
+	uint32_t ts_low;
+	uint32_t capture_idx;
 	int ret;
 
-	for (i = 0; i < NO_OS_ARRAY_SIZE(status->egress_ts); i++) {
-		if (!(captures & NO_OS_BIT(i)))
+	for (capture_idx = 0; capture_idx < NO_OS_ARRAY_SIZE(status->egress_ts);
+	     capture_idx++) {
+		if (!(captures & NO_OS_BIT(capture_idx)))
 			continue;
 
-		ret = adin1110_reg_read(desc, base + 2 * i, &high);
+		ret = adin1110_reg_read(desc, base + 2 * capture_idx, &ts_high);
 		if (ret)
 			return ret;
 
-		ret = adin1110_reg_read(desc, base + 2 * i + 1, &low);
+		ret = adin1110_reg_read(desc, base + 2 * capture_idx + 1, &ts_low);
 		if (ret)
 			return ret;
 
-		ret = adin1110_mac_ts_convert(low, high,
+		ret = adin1110_mac_ts_convert(ts_low, ts_high,
 					      desc->mac_desc->timestamp_format,
-					      &timestamps[i]);
+					      &timestamps[capture_idx]);
 		if (ret)
 			return ret;
 	}
@@ -1637,9 +1639,12 @@ static int adin1110_std_spi_service_irq(struct adin1110_desc *desc)
 	struct adin1110_status *st = &std_spi_desc->status;
 	uint32_t rx_bits = ADIN1110_RX_RDY | ADIN1110_RX_RDY_HI |
 			   ADIN2111_P2_RX_RDY | ADIN2111_P2_RX_RDY_HI;
-	uint32_t status0, status1;
-	uint32_t pending0, pending1;
-	uint16_t irq_status, subsys_status;
+	uint32_t status0;
+	uint32_t status1;
+	uint32_t pending0;
+	uint32_t pending1;
+	uint16_t irq_status;
+	uint16_t subsys_status;
 	uint32_t port;
 	int ret;
 
@@ -1733,6 +1738,217 @@ static int adin1110_std_spi_service_irq(struct adin1110_desc *desc)
 	return 0;
 }
 
+/**
+ * @brief Read the next chunk of an oversized frame into desc->data. The
+ *        datasheet allows reading one frame in several bursts, each a multiple
+ *        of 4 bytes; the MAC continues where the previous burst stopped.
+ * @param desc - the device descriptor
+ * @return 1 as a burst was started, negative error code otherwise
+ */
+static int adin1110_std_spi_start_drain(struct adin1110_desc *desc)
+{
+	struct adin1110_std_spi *std_spi_desc = &desc->std_spi;
+	uint32_t hdr_len;
+	int ret;
+
+	hdr_len = adin1110_std_fifo_hdr(desc, desc->data,
+				    std_spi_desc->drain_port ? ADIN2111_RX_P2_REG : ADIN1110_RX_REG,
+				    false, 0);
+	std_spi_desc->drain_chunk = no_os_min(std_spi_desc->drain_left,
+					      (uint32_t)(ADIN1110_BUFF_LEN - hdr_len) & ~3u);
+
+	ret = adin1110_std_spi_burst(desc, ADIN1110_STD_SPI_XFER_DRAIN, desc->data,
+				     desc->data, hdr_len + std_spi_desc->drain_chunk);
+
+	return ret ? ret : 1;
+}
+
+/**
+ * @brief Start reading the next frame of a port's RX FIFO.
+ * @param desc - the device descriptor
+ * @param port - the port to read from
+ * @return 1 if a burst was started, 0 if the FIFO is empty, negative error
+ *         code otherwise
+ */
+static int adin1110_std_spi_start_rx(struct adin1110_desc *desc, uint32_t port)
+{
+	struct adin1110_std_spi *std_spi_desc = &desc->std_spi;
+	uint32_t fsize_reg = port ? ADIN2111_RX_P2_FSIZE_REG : ADIN1110_RX_FSIZE_REG;
+	uint32_t rdy_mask = port ? ADIN2111_P2_RX_RDY : ADIN1110_RX_RDY;
+	struct adin1110_frame *frame;
+	uint32_t frame_size;
+	uint32_t xfer_len;
+	uint32_t offset;
+	uint32_t ts_len;
+	int ret;
+
+	ret = adin1110_reg_read(desc, fsize_reg, &frame_size);
+	if (ret)
+		return ret;
+
+	if (frame_size < ADIN1110_FRAME_HEADER_LEN + ADIN1110_FCS_LEN) {
+		std_spi_desc->rx_rdy &= ~NO_OS_BIT(port);
+
+		/* nINT was not (only) RX: read and clear the other sources */
+		if (std_spi_desc->status_owed) {
+			std_spi_desc->status_owed = false;
+			return adin1110_std_spi_service_irq(desc);
+		}
+
+		/*
+		 * RX_RDY follows the FIFO level, but one latched before polling
+		 * started holds nINT low; clear it once so nINT edges start.
+		 */
+		if (!std_spi_desc->irq_driven &&
+		    !(std_spi_desc->rx_cleared & NO_OS_BIT(port))) {
+			std_spi_desc->rx_cleared |= NO_OS_BIT(port);
+			return adin1110_reg_write(desc, ADIN1110_STATUS1_REG, rdy_mask);
+		}
+
+		return 0;
+	}
+
+	std_spi_desc->rx_cleared &= ~NO_OS_BIT(port);
+	/* A frame accounts for nINT, so no STATUS read is owed */
+	std_spi_desc->status_owed = false;
+
+	xfer_len = ADIN1110_RD_HEADER_LEN + (desc->append_crc ? ADIN1110_CRC_LEN : 0) +
+		   no_os_align(frame_size, 4);
+	if (xfer_len > ADIN1110_BUFF_LEN ||
+	    no_os_align(frame_size, 4) - ADIN1110_FRAME_HEADER_LEN >
+	    ADIN1110_FRAME_BUFF_SIZE) {
+		/*
+		 * Left in the FIFO, it would block every frame behind it. Read it
+		 * out in chunks and drop it; the RX frame stays queued.
+		 */
+		std_spi_desc->drain_left = no_os_align(frame_size, 4);
+		std_spi_desc->drain_port = port;
+		return adin1110_std_spi_start_drain(desc);
+	}
+
+	/* MOSI past the read header is ignored, so the buffer is not cleared */
+	offset = adin1110_std_fifo_hdr(desc, desc->data,
+				   port ? ADIN2111_RX_P2_REG : ADIN1110_RX_REG, false,
+				   no_os_field_prep(ADIN1110_FRAME_HDR_PORT, port)) +
+		 ADIN1110_FRAME_HEADER_LEN;
+
+	/* Start early by the time stamp width too, so the frame lands at data[0] */
+	ts_len = std_spi_desc->ts_expect ? std_spi_desc->ts_width : 0;
+	offset += ts_len;
+
+	std_spi_desc->rx_frame_size = frame_size;
+	std_spi_desc->rx_port = port;
+	std_spi_desc->rx_ts_len = ts_len;
+
+	/* MISO lands in the RX frame, the frame starting at data[0] */
+	std_spi_desc->rx_cur_hp = adin1110_queue_empty(&std_spi_desc->rx_empty_q);
+	adin1110_queue_remove(std_spi_desc->rx_cur_hp ? &std_spi_desc->rx_hp_empty_q :
+			      &std_spi_desc->rx_empty_q, &std_spi_desc->rx_cur);
+	frame = std_spi_desc->rx_cur;
+	ret = adin1110_std_spi_burst(desc, ADIN1110_STD_SPI_XFER_RX, desc->data,
+				  adin1110_frame_xfer_start(frame, offset), xfer_len);
+
+	return ret ? ret : 1;
+}
+
+/**
+ * @brief Start writing the oldest queued TX frame into the TX FIFO.
+ * @param desc - the device descriptor
+ * @return 1 if a burst was started, 0 if the FIFO has no room, negative error
+ *         code otherwise
+ */
+static int adin1110_std_spi_start_tx(struct adin1110_desc *desc)
+{
+	struct adin1110_std_spi *std_spi_desc = &desc->std_spi;
+	struct adin1110_frame *frame;
+	uint32_t padded_len;
+	uint32_t round_len;
+	uint32_t tx_space;
+	uint32_t offset;
+	uint32_t required_fifo_bytes;
+	uint8_t *buf;
+	int ret;
+
+	if (!std_spi_desc->tx_cur)
+		adin1110_queue_remove(&std_spi_desc->tx_pending_q, &std_spi_desc->tx_cur);
+	frame = std_spi_desc->tx_cur;
+	padded_len = adin1110_tx_fsize(desc, frame->eth_buf.len);
+	required_fifo_bytes = padded_len + ADIN1110_INTERNAL_SIZE_HEADER_LEN;
+
+	if (required_fifo_bytes > std_spi_desc->tx_space) {
+		ret = adin1110_reg_read(desc, ADIN1110_TX_SPACE_REG, &tx_space);
+		if (ret)
+			return ret;
+
+		/* TX_SPACE counts 16 bit words */
+		std_spi_desc->tx_space = 2 * tx_space;
+		if (required_fifo_bytes > std_spi_desc->tx_space)
+			return 0;
+	}
+
+	ret = adin1110_reg_write(desc, ADIN1110_TX_FSIZE_REG, padded_len);
+	if (ret)
+		return ret;
+
+	offset = ADIN1110_WR_HEADER_LEN + (desc->append_crc ? ADIN1110_CRC_LEN : 0) +
+		 ADIN1110_FRAME_HEADER_LEN;
+	round_len = no_os_align(padded_len, 4);
+
+	/* Sent in place, the header built in the frame's header room */
+	buf = adin1110_frame_xfer_start(frame, offset);
+	adin1110_std_fifo_hdr(desc, buf, ADIN1110_TX_REG, true,
+			  no_os_field_prep(ADIN1110_FRAME_HDR_PORT, frame->eth_buf.port) |
+			  no_os_field_prep(ADIN1110_FRAME_HDR_EGRESS_CAPT,
+					   frame->egress_capt));
+
+
+	std_spi_desc->tx_space -= required_fifo_bytes;
+
+	ret = adin1110_std_spi_burst(desc, ADIN1110_STD_SPI_XFER_TX, buf, desc->data,
+				  offset - ADIN1110_FRAME_HEADER_LEN + round_len);
+
+	return ret ? ret : 1;
+}
+
+/**
+ * @brief Start the next FIFO burst, alternating RX and TX when both have work.
+ * @param desc - the device descriptor
+ * @return 1 if a burst was started, 0 if there is nothing to do, negative
+ *         error code otherwise
+ */
+static int adin1110_std_spi_start(struct adin1110_desc *desc)
+{
+	struct adin1110_std_spi *std_spi_desc = &desc->std_spi;
+	bool has_free_rx_buffer = adin1110_std_spi_rx_avail(std_spi_desc);
+	bool has_tx_frame_to_send = std_spi_desc->tx_cur ||
+				    !adin1110_queue_empty(&std_spi_desc->tx_pending_q);
+	bool has_rx_work;
+	bool process_rx_first;
+	bool is_rx_selected;
+	int ret = 0;
+	int i;
+
+	/* Nothing else may touch that RX FIFO until the oversized frame is out */
+	if (std_spi_desc->drain_left)
+		return adin1110_std_spi_start_drain(desc);
+
+	has_rx_work = has_free_rx_buffer && std_spi_desc->rx_rdy;
+	process_rx_first = !has_tx_frame_to_send || !std_spi_desc->last_rx;
+
+	for (i = 0; i < 2 && !ret; i++) {
+		is_rx_selected = (i == 0) ? process_rx_first : !process_rx_first;
+		if (is_rx_selected && has_rx_work)
+			ret = adin1110_std_spi_start_rx(desc,
+						     (std_spi_desc->rx_rdy & NO_OS_BIT(0)) ? 0 : 1);
+		else if (!is_rx_selected && has_tx_frame_to_send)
+			ret = adin1110_std_spi_start_tx(desc);
+
+		if (ret > 0)
+			std_spi_desc->last_rx = is_rx_selected;
+	}
+
+	return ret;
+}
 
 /**
  * @brief Notify the driver that the device asserted its interrupt line.
