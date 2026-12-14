@@ -2924,6 +2924,61 @@ int adin2111_submit_tx_frame(struct adin1110_desc *desc,
 }
 
 /**
+ * @brief Allocate the TX frames and mark them all free (async mode).
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin1110_tx_frames_init(struct adin1110_desc *desc)
+{
+	struct adin1110_frame *frame;
+	uint32_t i;
+	int ret;
+
+	desc->tx_frames = capi_calloc(ADIN1110_TX_QUEUE_LEN, sizeof(*desc->tx_frames));
+	if (!desc->tx_frames)
+		return -ENOMEM;
+
+	for (i = 0; i < ADIN1110_TX_QUEUE_LEN; i++) {
+		frame = &desc->tx_frames[i];
+		frame->eth_buf.payload = &frame->data[ADIN1110_ETH_HDR_LEN];
+		ret = adin1110_queue_add(&desc->std_spi.tx_available_q, &frame);
+		if (ret < 0)
+			return ret;
+	}
+
+	return 0;
+}
+
+/**
+ * @brief Allocate the RX frames and lend them all to the receive datapath
+ *        (async mode).
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin1110_rx_frames_init(struct adin1110_desc *desc)
+{
+	uint32_t len = ADIN1110_RX_QUEUE_LEN +
+		       (desc->rx_hi_prio ? ADIN1110_RX_HP_QUEUE_LEN : 0);
+	struct adin1110_frame *frame;
+	uint32_t i;
+	int ret;
+
+	desc->rx_frames = capi_calloc(len, sizeof(*desc->rx_frames));
+	if (!desc->rx_frames)
+		return -ENOMEM;
+
+	for (i = 0; i < len; i++) {
+		frame = &desc->rx_frames[i];
+		frame->eth_buf.payload = &frame->data[ADIN1110_ETH_HDR_LEN];
+		ret = adin1110_queue_rx(desc, frame);
+		if (ret)
+			return ret;
+	}
+
+	return 0;
+}
+
+/**
  * @brief Write a frame to the TX FIFO.
  * @param desc - the device descriptor
  * @param port - the port for the frame to be transmitted on.
@@ -3050,6 +3105,85 @@ out:
 	adin1110_record_error(desc, ret);
 	adin1110_access_end(desc);
 	return ret;
+}
+
+/**
+ * @brief Take the oldest frame received on a port (async mode) and lend its
+ *        RX frame back to the receive datapath. Failed frames are skipped.
+ * @param desc - the device descriptor
+ * @param port - the port from which the frame shall be received.
+ * @param hp - take it from the high priority queue (rx_hi_prio)
+ * @param eth_buff - the frame to be received; ->len is 0 if there is none.
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin1110_read_fifo_async(struct adin1110_desc *desc, uint32_t port,
+				    bool hp, struct adin1110_eth_buff *eth_buff)
+{
+	struct adin1110_std_spi *std_spi_desc = &desc->std_spi;
+	struct adin1110_queue *done_q = hp ? &std_spi_desc->rx_hp_received_q[port] :
+					&std_spi_desc->rx_received_q[port];
+	uint8_t *payload = eth_buff->payload;
+	struct adin1110_frame *frame;
+	int ret;
+
+	eth_buff->len = 0;
+	eth_buff->prio = false;
+	eth_buff->timestamp_valid = false;
+	eth_buff->fcs_error = false;
+
+	/* Datapath errors are counted and reach the RX error callback */
+	adin1110_record_error(desc, adin1110_std_spi_poll(desc));
+
+	while (adin1110_queue_remove(done_q, &frame) >= 0) {
+		if (!frame->has_xfer_error &&
+		    frame->eth_buf.len >= ADIN1110_ETH_HDR_LEN) {
+			*eth_buff = frame->eth_buf;
+			eth_buff->payload = payload;
+			memcpy(payload, frame->eth_buf.payload,
+			       frame->eth_buf.len - ADIN1110_ETH_HDR_LEN);
+		}
+
+		ret = adin1110_queue_rx(desc, frame);
+		if (ret)
+			return ret;
+
+		if (eth_buff->len)
+			return 0;
+	}
+
+	return 0;
+}
+
+/**
+ * @brief Read an oversized frame out of an RX FIFO in chunks and drop it
+ *        (blocking path).
+ * @param desc - the device descriptor
+ * @param fifo_reg - the RX FIFO register of the port
+ * @param frame_size - RX_FSIZE of the frame
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin1110_drain_frame(struct adin1110_desc *desc, uint16_t fifo_reg,
+				uint32_t frame_size)
+{
+	uint32_t bytes_remaining = no_os_align(frame_size, 4);
+	uint32_t hdr_len;
+	uint32_t chunk;
+	int ret;
+
+	while (bytes_remaining) {
+		hdr_len = adin1110_std_fifo_hdr(desc, desc->data, fifo_reg, false, 0);
+		chunk = no_os_min(bytes_remaining,
+				  (uint32_t)(ADIN1110_BUFF_LEN - hdr_len) & ~3u);
+		ret = adin1110_spi_xfer(desc, desc->data, hdr_len + chunk);
+		if (ret)
+			return ret;
+
+		bytes_remaining -= chunk;
+	}
+
+	desc->std_spi.rx_oversize++;
+
+	return 0;
 }
 
 /**
