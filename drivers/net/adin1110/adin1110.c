@@ -1571,7 +1571,7 @@ static int adin1110_std_spi_flush(struct adin1110_desc *desc)
  * @param desc - the device descriptor
  * @param event - the status event
  */
-static void adin1110_std_spi_notify_status(struct adin1110_desc *desc,
+static void adin1110_notify_status(struct adin1110_desc *desc,
 		enum adin1110_event event)
 {
 	if (desc->std_spi.cb[event])
@@ -1725,15 +1725,15 @@ static int adin1110_std_spi_service_irq(struct adin1110_desc *desc)
 	    (desc->chip_type == ADIN2111 &&
 	     (((st->phy_status[0] | st->phy_status[1]) >> 16) &
 	      ADIN1110_PHY_LINK_STAT_CHNG)))
-		adin1110_std_spi_notify_status(desc, ADIN1110_EVT_LINK_CHANGE);
+		adin1110_notify_status(desc, ADIN1110_EVT_LINK_CHANGE);
 
 	if ((pending0 & ADIN1110_STATUS0_TTSCA_MASK) ||
 	    (pending1 & ADIN2111_P2_TTSCA_MASK))
-		adin1110_std_spi_notify_status(desc, ADIN1110_EVT_TIMESTAMP_RDY);
+		adin1110_notify_status(desc, ADIN1110_EVT_TIMESTAMP_RDY);
 
 	/* Like the unofficial driver, fires even if a specific event did */
 	if (pending0 || (pending1 & ~(rx_bits | ADIN1110_TX_RDY_IRQ)))
-		adin1110_std_spi_notify_status(desc, ADIN1110_EVT_STATUS);
+		adin1110_notify_status(desc, ADIN1110_EVT_STATUS);
 
 	return 0;
 }
@@ -2035,17 +2035,189 @@ int adin1110_irq(struct adin1110_desc *desc)
 }
 
 #if defined(CONFIG_OA_TC6)
+static int adin2111_read_current_phy_link(struct adin1110_desc *desc,
+		uint32_t port, bool *is_link_up)
+{
+	uint32_t phy_id = ADIN1110_MDIO_PHY_ID(port);
+	uint16_t latched_status;
+	uint16_t current_status;
+	int ret;
+
+	ret = adin1110_mdio_read(desc, phy_id, ADIN1110_MI_STATUS_REG,
+				&latched_status);
+	if (ret)
+		return ret;
+
+	ret = adin1110_mdio_read(desc, phy_id, ADIN1110_MI_STATUS_REG,
+				&current_status);
+	if (ret)
+		return ret;
+
+	*is_link_up = (current_status & ADIN1110_MI_STATUS_LINK_MASK) != 0;
+	return 0;
+}
+
 /**
- * @brief Run the OPEN Alliance datapath once.
+ * @brief Poll and report OPEN Alliance link changes per port.
+ *
+ * The datapath poll reports newly valid or changed ports in one callback.
+ * A failed link read leaves that port's last valid state unchanged.
+ * @param desc - the device descriptor.
+ */
+static void adin1110_oa_poll_link(struct adin1110_desc *desc)
+{
+	struct adin1110_std_spi *state = &desc->std_spi;
+	struct adin1110_status *status = &state->status;
+	uint64_t now;
+	uint32_t port;
+	uint32_t link_state;
+	uint32_t valid_ports = state->link_valid ? status->link_valid_ports : 0;
+	uint32_t up_ports = state->link_valid ? status->link_up_ports : 0;
+	uint32_t link_state_change_mask = 0;
+	uint16_t irq_status;
+	uint16_t subsys_status;
+	bool is_port_link_up;
+	int ret;
+
+	if (!state->cb[ADIN1110_EVT_LINK_CHANGE] || adin1110_xfer_in_flight(desc))
+		return;
+
+	if (!capi_uptime(&now)) {
+		if (state->link_valid && now - state->link_check_us < ADIN1110_LINK_POLL_INTERVAL_US)
+			return;
+		state->link_check_us = now;
+	} else if (state->link_valid && ++state->link_polls % ADIN1110_LINK_POLL_INTERVAL_PASSES) {
+		return;
+	}
+
+	for (port = ADIN2111_PORT_1; port < driver_data[desc->chip_type].num_ports; port++) {
+		ret = adin1110_mdio_read_c45(desc, ADIN1110_MDIO_PHY_ID(port), 0x1E,
+				ADIN1110_CRSM_IRQ_STATUS_REG, &irq_status);
+		if (ret)
+			return;
+
+		ret = adin1110_mdio_read_c45(desc, ADIN1110_MDIO_PHY_ID(port),
+				ADIN1110_PHY_SUBSYS_MMD, ADIN1110_PHY_SUBSYS_IRQ_STATUS_REG,
+				&subsys_status);
+		if (ret)
+			return;
+
+		status->phy_status[port] = irq_status | ((uint32_t)subsys_status << 16);
+		if (desc->chip_type == ADIN1110) {
+			ret = adin1110_link_state(desc, &link_state);
+			if (!ret)
+				is_port_link_up = link_state != 0;
+		} else {
+			ret = adin2111_read_current_phy_link(desc, port, &is_port_link_up);
+		}
+
+		if (ret)
+			continue;
+
+		if (!(valid_ports & NO_OS_BIT(port)) ||
+		    !!(up_ports & NO_OS_BIT(port)) != is_port_link_up)
+			link_state_change_mask |= NO_OS_BIT(port);
+			
+		valid_ports |= NO_OS_BIT(port);
+		if (is_port_link_up)
+			up_ports |= NO_OS_BIT(port);
+		else
+			up_ports &= ~NO_OS_BIT(port);
+	}
+
+	if (!link_state_change_mask)
+		return;
+
+	state->link_valid = true;
+	status->link_valid_ports = valid_ports;
+	status->link_up_ports = up_ports;
+	status->link_changed_ports = link_state_change_mask;
+	status->link_up = up_ports != 0;
+	
+	adin1110_notify_status(desc, ADIN1110_EVT_LINK_CHANGE);
+}
+
+/**
+ * @brief After a frame requested an egress time stamp, poll STATUS0/1 for its
+ *        TTSCA flags, read the time stamp, clear the flags and report it.
+ *        oa_tc6 leaves these flags to this layer.
+ * @param desc - the device descriptor.
+ */
+static void adin1110_oa_poll_ts(struct adin1110_desc *desc)
+{
+	struct adin1110_std_spi *state = &desc->std_spi;
+	struct adin1110_status *status = &state->status;
+	uint32_t status0;
+	uint32_t status1 = 0;
+	uint32_t capt0;
+	uint32_t capt1 = 0;
+
+	/* A transfer in flight reruns the poll when it completes */
+	if (!desc->oa_ts_wait || !state->cb[ADIN1110_EVT_TIMESTAMP_RDY] ||
+	    adin1110_xfer_in_flight(desc))
+		return;
+
+	if (adin1110_reg_read(desc, ADIN1110_STATUS0_REG, &status0))
+		goto retry;
+	capt0 = status0 & ADIN1110_STATUS0_TTSCA_MASK;
+
+	if (desc->chip_type == ADIN2111) {
+		if (adin1110_reg_read(desc, ADIN1110_STATUS1_REG, &status1))
+			goto retry;
+		capt1 = status1 & ADIN2111_P2_TTSCA_MASK;
+	}
+
+	/* The frame may not have left yet */
+	if (!capt0 && !capt1)
+		goto retry;
+
+	if (capt0 && adin1110_read_egress_ts(desc, capt0, ADIN2111_PORT_1, status))
+		goto retry;
+	if (capt1 && adin1110_read_egress_ts(desc, capt1, ADIN2111_PORT_2, status))
+		goto retry;
+
+	/* Write 1 to clear only the capture flags, as the Generic SPI service does */
+	if (capt0 && adin1110_reg_write(desc, ADIN1110_STATUS0_REG, capt0))
+		goto retry;
+	if (capt1 && adin1110_reg_write(desc, ADIN1110_STATUS1_REG, capt1))
+		goto retry;
+
+	desc->oa_ts_wait = false;
+	status->status0 = status0;
+	status->status1 = status1;
+	adin1110_notify_status(desc, ADIN1110_EVT_TIMESTAMP_RDY);
+	return;
+
+retry:
+	/* TTSCA raises no EXST, so nothing else would run this poll again */
+	if (++desc->oa_ts_polls < ADIN1110_OA_TS_POLLS)
+		adin1110_service_defer(desc);
+	else
+		desc->oa_ts_wait = false;
+}
+
+/**
+ * @brief Run one OPEN Alliance datapath poll and check the link state.
  * @param desc - the device descriptor.
  * @return 0 in case of success, negative error code otherwise
  */
 static int adin1110_oa_poll(struct adin1110_desc *desc)
 {
-	if (desc->oa_tc6_async)
-		return oa_tc6_thread_async(desc->oa_desc);
+	int ret;
 
-	return oa_tc6_thread(desc->oa_desc);
+	if (desc->oa_tc6_async) {
+		ret = oa_tc6_thread_async(desc->oa_desc);
+		/* A finished transfer leaves the bus idle and nothing else restarts it */
+		if (!ret && desc->oa_desc->async_state == OA_ASYNC_IDLE)
+			ret = oa_tc6_thread_async(desc->oa_desc);
+	} else {
+		ret = oa_tc6_thread(desc->oa_desc);
+	}
+	if (!ret)
+		adin1110_oa_poll_link(desc);
+	if (!ret)
+		adin1110_oa_poll_ts(desc);
+	return ret;
 }
 #endif
 
