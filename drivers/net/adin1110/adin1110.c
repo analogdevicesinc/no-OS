@@ -2558,26 +2558,37 @@ static int adin1110_oa_write_frame(struct adin1110_desc *desc, uint32_t port,
 int adin1110_get_rx_frame(struct adin1110_desc *desc, uint32_t port,
 			  struct oa_tc6_frame_buffer **frame)
 {
+	int ret;
+
 	if (!desc || !frame)
 		return -EINVAL;
 
 	if (port >= driver_data[desc->chip_type].num_ports)
 		return -EINVAL;
 
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
 #if defined(CONFIG_OA_TC6)
 	if (desc->oa_tc6_spi) {
 		adin1110_oa_poll(desc);
 
-		return oa_tc6_get_rx_frame_match_vs(desc->oa_desc, frame, port,
+		ret = oa_tc6_get_rx_frame_match_vs(desc->oa_desc, frame, port,
 						    0x1);
+		goto out;
 	}
 #endif
 
-	return -ENOTSUP;
+	ret = -ENOTSUP;
+out:
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
- * @brief Return a frame obtained with adin1110_get_rx_frame().
+ * @brief Return a frame obtained with adin1110_get_rx_frame() (OPEN Alliance
+ *        mode only).
  * @param desc - the device descriptor
  * @param frame - the frame buffer.
  * @return 0 in case of success, negative error code otherwise
@@ -2585,15 +2596,24 @@ int adin1110_get_rx_frame(struct adin1110_desc *desc, uint32_t port,
 int adin1110_put_rx_frame(struct adin1110_desc *desc,
 			  struct oa_tc6_frame_buffer *frame)
 {
+	int ret;
+
 	if (!desc || !frame)
 		return -EINVAL;
 
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
 #if defined(CONFIG_OA_TC6)
 	if (desc->oa_tc6_spi)
-		return oa_tc6_put_rx_frame(desc->oa_desc, frame);
+		ret = oa_tc6_put_rx_frame(desc->oa_desc, frame);
+	else
 #endif
+		ret = -ENOTSUP;
 
-	return -ENOTSUP;
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
