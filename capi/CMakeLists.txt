@@ -19,6 +19,7 @@ no_os_sources_ifdef(CONFIG_CAPI_WDT   ${CMAKE_CURRENT_SOURCE_DIR}/src/capi_wdt.c
 no_os_sources_ifdef(CONFIG_CAPI_PINT  ${CMAKE_CURRENT_SOURCE_DIR}/src/capi_pint.c)
 no_os_sources_ifdef(CONFIG_CAPI_RTC   ${CMAKE_CURRENT_SOURCE_DIR}/src/capi_rtc.c)
 no_os_sources_ifdef(CONFIG_CAPI_CLK   ${CMAKE_CURRENT_SOURCE_DIR}/src/capi_clk.c)
+no_os_sources_ifdef(CONFIG_CAPI_XCVR  ${CMAKE_CURRENT_SOURCE_DIR}/src/capi_xcvr.c)
 
 target_include_directories(no-os PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/inc)
 
