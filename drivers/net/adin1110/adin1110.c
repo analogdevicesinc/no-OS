@@ -1449,6 +1449,135 @@ static bool adin1110_std_spi_rx_route(struct adin1110_desc *desc,
 	return true;
 }
 
+/**
+ * @brief Finish a FIFO burst and report its frame to the application.
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin1110_std_spi_complete(struct adin1110_desc *desc)
+{
+	struct adin1110_std_spi *std_spi_dev = &desc->std_spi;
+	struct adin1110_frame *frame;
+	enum adin1110_std_spi_xfer xfer_type = std_spi_dev->xfer;
+	int status = std_spi_dev->xfer_error ? -EIO : 0;
+
+	/* Return success: the DMA transfer is already finished */
+	if (xfer_type == ADIN1110_STD_SPI_XFER_NONE)
+		return 0;
+
+	/* Mark the bus idle, so this burst is not finished twice and the next one can start */
+	std_spi_dev->xfer = ADIN1110_STD_SPI_XFER_NONE;
+
+	if (xfer_type == ADIN1110_STD_SPI_XFER_DRAIN) {
+		/* A failed chunk ends the drain; the FIFO is left mid frame */
+		if (status) {
+			/* Stop the drain, the rest of the frame stays in the FIFO */
+			std_spi_dev->drain_left = 0;
+			/* Count the failed chunk as an RX error */
+			std_spi_dev->rx_errors++;
+			return status;
+		}
+
+		/* drain_left: bytes of the dropped frame still in the RX FIFO */
+		std_spi_dev->drain_left -= std_spi_dev->drain_chunk;
+		/* All bytes read: count the oversized frame as dropped */
+		if (!std_spi_dev->drain_left)
+			std_spi_dev->rx_oversize++;
+
+		/* Chunk done, no buffer to hand back */
+		return 0;
+	}
+
+	if (xfer_type == ADIN1110_STD_SPI_XFER_TX) {
+		/* TX_FSIZE was already written, so a failed burst is not retried */
+		frame = std_spi_dev->tx_cur;
+		/* Flood: port 1 is written, the same frame now goes to port 2 */
+		if (!status && --frame->tx_ports_left) {
+			frame->eth_buf.port = ADIN2111_PORT_2;
+			return 0;
+		}
+
+		/* The TX burst no longer holds the frame */
+		std_spi_dev->tx_cur = NULL;
+		frame->has_xfer_error = status != 0;
+		if (status)
+			std_spi_dev->tx_errors++;
+		adin1110_tx_queue_done(desc, frame);
+	} else {
+		/* The frame that was received into */
+		frame = std_spi_dev->rx_cur;
+		/* The RX burst no longer holds the frame */
+		std_spi_dev->rx_cur = NULL;
+		/* Read the frame header and time stamp from the frame */
+		adin1110_std_spi_rx_parse(desc, frame);
+		/* High priority mode: move the frame to an RX frame of its priority */
+		if (desc->rx_hi_prio && !status &&
+		    !adin1110_std_spi_rx_route(desc, &frame))
+			/* Frame dropped, its RX frame was already reused */
+			return 0;
+
+		frame->has_xfer_error = status != 0;
+		frame->eth_buf.fcs_error = false;
+		if (status) {
+			/* A failed burst has no valid data */
+			frame->eth_buf.len = 0;
+			frame->eth_buf.timestamp_valid = false;
+		} else if (desc->sw_fcs &&
+			   !adin1110_fcs_ok(frame->data, frame->eth_buf.len)) {
+			/* Still delivered, but marked as bad */
+			frame->eth_buf.fcs_error = true;
+			std_spi_dev->rx_fcs_errors++;
+		}
+		frame->eth_buf.port = std_spi_dev->rx_port;
+		if (frame->eth_buf.len >= ADIN1110_ETH_HDR_LEN) {
+			memcpy((void *)&frame->eth_buf.mac_dest[0], frame->data,
+			       ADIN1110_ETH_HDR_LEN);
+			/* Learn the source MAC address for ADIN2111 forwarding */
+			if (!frame->eth_buf.fcs_error)
+				dynamic_table_learn(desc, frame->eth_buf.mac_source,
+						   frame->eth_buf.port);
+		}
+		adin1110_rx_queue_done(desc, frame);
+	}
+
+	/* Return the result of the burst to the caller */
+	return status;
+}
+
+/**
+ * @brief Wait for and retire any in-flight FIFO burst, so the data buffer
+ *        can be reused.
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin1110_std_spi_flush(struct adin1110_desc *desc)
+{
+	int wait_ret;
+	int ret;
+
+	wait_ret = adin1110_std_spi_bus_wait(desc);
+
+	if (desc->std_spi.xfer == ADIN1110_STD_SPI_XFER_NONE)
+		return wait_ret;
+
+	/* An aborted burst is retired too, so the buffer can be reused */
+	ret = adin1110_std_spi_complete(desc);
+
+	return wait_ret ? wait_ret : ret;
+}
+
+/**
+ * @brief Report a status event to its application callback.
+ * @param desc - the device descriptor
+ * @param event - the status event
+ */
+static void adin1110_std_spi_notify_status(struct adin1110_desc *desc,
+		enum adin1110_event event)
+{
+	if (desc->std_spi.cb[event])
+		desc->std_spi.cb[event](desc->std_spi.cb_arg[event], event,
+					&desc->std_spi.status);
+}
 
 /**
  * @brief Notify the driver that the device asserted its interrupt line.
