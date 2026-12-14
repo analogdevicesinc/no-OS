@@ -1113,6 +1113,109 @@ int adin1110_broadcast_filter(struct adin1110_desc *desc, bool enabled)
 }
 
 /**
+ * @brief Build a Standard SPI FIFO access header.
+ * @param desc - the device descriptor
+ * @param buf - where the transaction starts
+ * @param reg - the FIFO register
+ * @param write - true for a TX FIFO write, false for an RX FIFO read
+ * @param frame_hdr - the frame header, ADIN1110_FRAME_HDR_* fields
+ * @return offset of the 2 byte frame header in buf
+ */
+static uint32_t adin1110_std_fifo_hdr(struct adin1110_desc *desc, uint8_t *buf,
+				  uint16_t reg, bool write, uint16_t frame_hdr)
+{
+	uint32_t len = write ? ADIN1110_WR_HEADER_LEN : ADIN1110_RD_HEADER_LEN;
+
+	no_os_put_unaligned_be16(reg, buf);
+	buf[0] |= ADIN1110_SPI_CD;
+	if (write)
+		buf[0] |= ADIN1110_SPI_RW;
+	else
+		buf[2] = 0x0;
+
+	if (desc->append_crc) {
+		buf[2] = no_os_crc8(_crc_table, buf, 2, 0);
+		if (!write)
+			buf[3] = 0x0;
+		len++;
+	}
+
+	no_os_put_unaligned_be16(frame_hdr, &buf[len]);
+
+	return len;
+}
+
+/**
+ * @brief Record a datapath SPI error for adin1110_get_datapath_error(): errors
+ *        hit in interrupt context have no caller to be returned to.
+ * @param desc - the device descriptor
+ * @param err - the error code; 0, invalid argument and "try again later"
+ *              codes are not recorded
+ */
+static void adin1110_record_error(struct adin1110_desc *desc, int err)
+{
+	if (!err || err == -EINVAL || err == -EAGAIN || err == -ENOBUFS ||
+	    err == -EBUSY)
+		return;
+
+	desc->datapath_err = err;
+	desc->datapath_err_cnt++;
+}
+
+/**
+ * @brief Keep a poll for later and ask the integration to run the service.
+ * @param desc - the device descriptor
+ */
+static void adin1110_service_defer(struct adin1110_desc *desc)
+{
+	desc->service_pending = true;
+	if (desc->service_scheduler.request)
+		desc->service_scheduler.request(desc->service_scheduler.context, 0);
+}
+
+/**
+ * @brief SPI completion callback: runs in the DMA ISR and chains the next burst.
+ * @param event - the SPI async event
+ * @param arg - the device descriptor
+ * @param event_extra - extra event data, unused
+ */
+static void adin1110_std_spi_spi_callback(enum capi_async_event event, void *arg,
+				       int event_extra)
+{
+	struct adin1110_desc *desc = arg;
+
+	(void)event_extra;
+
+	if (event != CAPI_SPI_EVENT_XFR_DONE)
+		desc->std_spi.xfer_error = true;
+
+	desc->std_spi.xfer_done = true;
+
+	if (desc->ongoing_transfer) {
+		adin1110_service_defer(desc);
+		return;
+	}
+
+	adin1110_record_error(desc, adin1110_std_spi_poll(desc));
+}
+
+/**
+ * @brief Set up the Standard SPI datapath: frame bursts go over non-blocking
+ *        DMA unless the controller has no async API.
+ * @param desc - the device descriptor
+ */
+static void adin1110_std_spi_init(struct adin1110_desc *desc)
+{
+	if (desc->std_spi_async)
+		desc->std_spi.dma = !capi_spi_register_callback(desc->comm_desc->controller,
+				    adin1110_std_spi_spi_callback, desc);
+
+	/* Drain whatever the RX FIFOs already hold */
+	desc->std_spi.rx_rdy = NO_OS_GENMASK(driver_data[desc->chip_type].num_ports - 1,
+					  0);
+}
+
+/**
  * @brief Notify the driver that the device asserted its interrupt line.
  *
  * Safe to call from an ISR. In OPEN Alliance mode the next datapath poll
