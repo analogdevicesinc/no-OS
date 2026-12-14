@@ -539,7 +539,7 @@ int adin1110_queue_remove(struct adin1110_queue *q, void *entry)
 	uint32_t idx = tail & (q->len - 1);
 
 	if (q->head == tail)
-		return -EAGAIN;
+		return -ENODATA;
 
 	if (entry)
 		memcpy(entry, (uint8_t *)q->entries + idx * q->entry_size,
@@ -2367,43 +2367,104 @@ static void adin1110_oa_event_cb(enum oa_tc6_event event, void *detail,
 int adin1110_get_tx_frame(struct adin1110_desc *desc,
 			  struct oa_tc6_frame_buffer **frame)
 {
+	int ret;
+
 	if (!desc || !frame)
 		return -EINVAL;
 
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
 #if defined(CONFIG_OA_TC6)
 	if (desc->oa_tc6_spi)
-		return oa_tc6_get_tx_frame(desc->oa_desc, frame, 0);
+		ret = oa_tc6_get_tx_frame(desc->oa_desc, frame, 0);
+	else
 #endif
+		ret = -ENOTSUP;
 
-	return -ENOTSUP;
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
- * @brief Check whether adin1110_get_tx_frame() would hand out a buffer, so
- *        a caller can hold off building a frame that could not be queued.
+ * @brief Check whether a TX frame can be queued, so a caller can hold off
+ *        building a frame that could not be.
  * @param desc - the device descriptor
- * @return true if a TX frame buffer is free (always true outside OPEN
- *         Alliance mode, where the FIFO functions do their own checks)
+ * @return true if adin1110_get_tx_frame() (OPEN Alliance) or
+ *         adin1110_write_fifo() (Standard SPI) would accept a frame
  */
 bool adin1110_tx_ready(struct adin1110_desc *desc)
 {
+	bool ready;
+	int ret;
 #if defined(CONFIG_OA_TC6)
-	struct oa_tc6_queue *q;
+	struct oa_tc6_queue *tx_queue;
+#endif
 
-	if (desc && desc->oa_tc6_spi) {
-		q = &desc->oa_desc->tx_q[0];
+	if (!desc)
+		return false;
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return false;
 
-		return q->count < q->pool_size &&
-		       q->pool[q->head].state == OA_BUFF_FREE;
+#if defined(CONFIG_OA_TC6)
+	if (desc->oa_tc6_spi) {
+		tx_queue = &desc->oa_desc->tx_q[0];
+
+		ready = tx_queue->count < tx_queue->pool_size &&
+		       tx_queue->pool[tx_queue->head].state == OA_BUFF_FREE;
+		adin1110_access_end(desc);
+		return ready;
 	}
 #endif
 
-	return true;
+	/* Blocking Standard SPI writes the FIFO directly, no queue to fill */
+	ready = !desc->std_spi_async ||
+		!adin1110_queue_empty(&desc->std_spi.tx_available_q);
+	adin1110_access_end(desc);
+	return ready;
 }
+
+#if defined(CONFIG_OA_TC6)
+/**
+ * @brief Hand a filled OA frame buffer to oa_tc6 and run the datapath.
+ * @param desc - the device descriptor
+ * @param port - the port for the frame to be transmitted on.
+ * @param frame - the filled frame buffer
+ * @param report_tx_done - report TX done when the frame leaves
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin1110_oa_send(struct adin1110_desc *desc, uint32_t port,
+			    struct oa_tc6_frame_buffer *frame,
+			    bool report_tx_done)
+{
+	struct adin1110_oa_tx_info info = {
+		.len = no_os_max(frame->len, (uint32_t)64),
+		.port = port,
+		.report_tx_done = report_tx_done,
+	};
+	int ret;
+
+	if (adin1110_queue_full(&desc->oa_tx_q))
+		return -ENOBUFS;
+
+	frame->len = info.len;
+	frame->vs = port;
+
+	ret = oa_tc6_put_tx_frame(desc->oa_desc, frame);
+	if (ret)
+		return ret;
+
+	adin1110_queue_add(&desc->oa_tx_q, &info);
+
+	return adin1110_oa_poll(desc);
+}
+#endif
 
 /**
  * @brief Queue a frame obtained with adin1110_get_tx_frame() for
- *        transmission and run the datapath.
+ *        transmission and run the datapath (OPEN Alliance mode only).
  * @param desc - the device descriptor
  * @param port - the port for the frame to be transmitted on.
  * @param frame - the filled frame buffer. On error it stays owned by the
@@ -2413,31 +2474,77 @@ bool adin1110_tx_ready(struct adin1110_desc *desc)
 int adin1110_send_frame(struct adin1110_desc *desc, uint32_t port,
 			struct oa_tc6_frame_buffer *frame)
 {
+	int ret;
+
 	if (!desc || !frame)
 		return -EINVAL;
 
 	if (port >= driver_data[desc->chip_type].num_ports)
 		return -EINVAL;
 
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
 #if defined(CONFIG_OA_TC6)
 	if (desc->oa_tc6_spi) {
-		int ret;
-
-		if (frame->len < 64)
-			frame->len = 64;
-
-		frame->vs = port;
-
-		ret = oa_tc6_put_tx_frame(desc->oa_desc, frame);
-		if (ret)
-			return ret;
-
-		return adin1110_oa_poll(desc);
+		ret = adin1110_oa_send(desc, port, frame, true);
+		goto out;
 	}
 #endif
 
-	return -ENOTSUP;
+	ret = -ENOTSUP;
+out:
+	adin1110_access_end(desc);
+	return ret;
 }
+
+#if defined(CONFIG_OA_TC6)
+/**
+ * @brief Copy a frame into a free OA frame buffer and send it.
+ * @param desc - the device descriptor
+ * @param port - the port for the frame to be transmitted on.
+ * @param eth_buff - the frame to be transmitted.
+ * @param egress_capt - TTSCx register pair for the egress time stamp
+ * @param report_tx_done - report TX done when the frame leaves
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin1110_oa_write_frame(struct adin1110_desc *desc, uint32_t port,
+				   struct adin1110_eth_buff *eth_buff,
+				   enum adin1110_mac_egress_capture egress_capt,
+				   bool report_tx_done)
+{
+	struct oa_tc6_frame_buffer *oa_frame_buffer;
+	int ret;
+
+	if (eth_buff->len > sizeof(oa_frame_buffer->data))
+		return -EINVAL;
+
+	/* Checked first: a buffer taken from oa_tc6 could not be given back */
+	if (adin1110_queue_full(&desc->oa_tx_q))
+		return -ENOBUFS;
+
+	ret = adin1110_get_tx_frame(desc, &oa_frame_buffer);
+	if (ret)
+		return ret;
+
+	memcpy(oa_frame_buffer->data, (void *)&eth_buff->mac_dest[0],
+	       ADIN1110_ETH_HDR_LEN);
+	memcpy(&oa_frame_buffer->data[ADIN1110_ETH_HDR_LEN], eth_buff->payload,
+	       eth_buff->len - ADIN1110_ETH_HDR_LEN);
+
+	oa_frame_buffer->len = eth_buff->len;
+
+	/* Data chunk header TSC; always set, OA buffers are reused */
+	oa_frame_buffer->tsc = egress_capt;
+	if (egress_capt != ADIN1110_MAC_EGRESS_CAPTURE_NONE) {
+		desc->oa_ts_wait = true;
+		desc->oa_ts_polls = 0;
+	}
+
+	return adin1110_oa_send(desc, port, oa_frame_buffer, report_tx_done);
+}
+#endif
 
 /**
  * @brief Run the datapath and take the next frame received on a port, in
@@ -2503,7 +2610,7 @@ int adin1110_put_rx_frame(struct adin1110_desc *desc,
  * @param desc - the device descriptor
  * @param port - the port for the frame to be transmitted on.
  * @param eth_buff - the frame to be transmitted.
- * @return 0 in case of success, -EAGAIN if there is no room for the frame,
+ * @return 0 in case of success, -ENOBUFS if there is no room for the frame,
  *         negative error code otherwise
  */
 int adin1110_write_fifo(struct adin1110_desc *desc, uint32_t port,
@@ -2521,7 +2628,7 @@ int adin1110_write_fifo(struct adin1110_desc *desc, uint32_t port,
  * @param eth_buff - the frame to be transmitted.
  * @param egress_capt - TTSCx register pair, ADIN1110_MAC_EGRESS_CAPTURE_NONE
  *                      for none
- * @return 0 in case of success, -EAGAIN if there is no room for the frame,
+ * @return 0 in case of success, -ENOBUFS if there is no room for the frame,
  *         negative error code otherwise
  */
 int adin1110_write_fifo_egress(struct adin1110_desc *desc, uint32_t port,
@@ -2579,8 +2686,9 @@ int adin1110_write_fifo_egress(struct adin1110_desc *desc, uint32_t port,
 	 * Check if there is enough space for the frame in the TX FIFO.
 	 * The tx_space value is expressed in 16 bit words.
 	 */
-	if (padded_len > 2 * (tx_space - ADIN1110_FRAME_HEADER_LEN)) {
-		ret = -EAGAIN;
+	if (tx_space < ADIN1110_FRAME_HEADER_LEN ||
+	    padded_len > 2 * (tx_space - ADIN1110_FRAME_HEADER_LEN)) {
+		ret = -ENOBUFS;
 		goto out;
 	}
 
