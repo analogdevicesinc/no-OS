@@ -20,6 +20,9 @@
 #include "no_os_axi_io.h"
 #include "no_os_delay.h"
 #include "no_os_print_log.h"
+#ifdef CONFIG_CAPI_XCVR
+#include "axi_jesd204_capi_xcvr.h"
+#endif
 
 #define JESD204_TX_REG_VERSION			0x00
 #define JESD204_TX_REG_MAGIC			0x0c
@@ -559,6 +562,26 @@ static unsigned long axi_jesd204_tx_calc_device_clk(struct axi_jesd204_tx *jesd,
 			     jesd->tpl_data_path_width);
 }
 
+/**
+ * @brief Run the CAPI transceiver steps due at a JESD204 state.
+ * @param jesd - JESD204 TX link core.
+ * @param op - State being handled now.
+ * @return 0 on success (or without CONFIG_CAPI_XCVR), negative error code
+ * otherwise.
+ */
+static int axi_jesd204_tx_xcvr_step(struct axi_jesd204_tx *jesd,
+				    enum jesd204_dev_op op)
+{
+#ifdef CONFIG_CAPI_XCVR
+	return axi_jesd204_xcvr_step(jesd->name, jesd->xcvr, jesd->xcvr_refclk_op,
+				     jesd->xcvr_release_op, op);
+#else
+	(void)jesd;
+	(void)op;
+	return 0;
+#endif
+}
+
 static int axi_jesd204_tx_jesd204_link_pre_setup(struct jesd204_dev *jdev,
 		enum jesd204_state_op_reason reason,
 		struct jesd204_link *lnk)
@@ -628,6 +651,10 @@ static int axi_jesd204_tx_jesd204_link_pre_setup(struct jesd204_dev *jdev,
 			 __func__, lnk->link_id, lane_rate);
 	}
 
+	ret = axi_jesd204_tx_xcvr_step(jesd, JESD204_OP_LINK_PRE_SETUP);
+	if (ret)
+		return ret;
+
 	return JESD204_STATE_CHANGE_DONE;
 }
 
@@ -651,6 +678,10 @@ static int axi_jesd204_tx_jesd204_link_setup(struct jesd204_dev *jdev,
 
 	pr_debug("%s:%d link_num %u reason %s\n", __func__, __LINE__,
 		 lnk->link_id, jesd204_state_op_reason_str(reason));
+
+	ret = axi_jesd204_tx_xcvr_step(jesd, JESD204_OP_LINK_SETUP);
+	if (ret)
+		return ret;
 
 	if (jesd->gt_reset_pll)
 		axi_jesd_ext_reset(jesd->gt_reset_pll, jesd->gt_reset_done);
@@ -682,12 +713,17 @@ static int axi_jesd204_tx_jesd204_clks_enable(struct jesd204_dev *jdev,
 {
 	struct axi_jesd204_tx_jesd204_priv *priv = jesd204_dev_priv(jdev);
 	struct axi_jesd204_tx *jesd = priv->jesd;
+	int ret;
 
 	pr_debug("%s:%d link_num %u reason %s\n", __func__, __LINE__, lnk->link_id,
 		 jesd204_state_op_reason_str(reason));
 
 	if (reason != JESD204_STATE_OP_REASON_INIT)
 		return JESD204_STATE_CHANGE_DONE;
+
+	ret = axi_jesd204_tx_xcvr_step(jesd, JESD204_OP_CLOCKS_ENABLE);
+	if (ret)
+		return ret;
 
 	if (jesd->gt_reset_dp)
 		axi_jesd_ext_reset(jesd->gt_reset_dp, jesd->gt_reset_done);
@@ -706,12 +742,16 @@ static int axi_jesd204_tx_jesd204_link_enable(struct jesd204_dev *jdev,
 {
 	struct axi_jesd204_tx_jesd204_priv *priv = jesd204_dev_priv(jdev);
 	struct axi_jesd204_tx *jesd = priv->jesd;
+	int ret;
 
 	pr_debug("%s:%d link_num %u reason %s\n", __func__, __LINE__, lnk->link_id,
 		 jesd204_state_op_reason_str(reason));
 
 	switch (reason) {
 	case JESD204_STATE_OP_REASON_INIT:
+		ret = axi_jesd204_tx_xcvr_step(jesd, JESD204_OP_LINK_ENABLE);
+		if (ret)
+			return ret;
 		return JESD204_STATE_CHANGE_DONE;
 	case JESD204_STATE_OP_REASON_UNINIT:
 		axi_jesd204_tx_write(jesd, JESD204_TX_REG_LINK_DISABLE, 0x1);
@@ -954,6 +994,18 @@ int32_t axi_jesd204_tx_init(struct axi_jesd204_tx **jesd204,
 		no_os_gpio_direction_output(jesd->gt_reset_dp, NO_OS_GPIO_LOW);
 	if (jesd->gt_reset_done)
 		no_os_gpio_direction_input(jesd->gt_reset_done);
+
+#ifdef CONFIG_CAPI_XCVR
+	jesd->xcvr = init->xcvr;
+	jesd->xcvr_refclk_op = init->xcvr_refclk_op;
+	jesd->xcvr_release_op = init->xcvr_release_op;
+	ret = axi_jesd204_xcvr_ops_init(&jesd->xcvr_refclk_op,
+					&jesd->xcvr_release_op,
+					JESD204_OP_LINK_SETUP,
+					JESD204_OP_LINK_PRE_SETUP);
+	if (ret)
+		goto err;
+#endif
 
 	ret = jesd204_dev_register(&jesd->jdev, &jesd204_axi_jesd204_tx_init);
 	if (ret)
