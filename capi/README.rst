@@ -125,3 +125,27 @@ DMA controller:
 
 A CPU has one data cache, so there is no handle: each platform implements the
 two functions directly.
+
+Backends
+--------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Interface
+     - Backend
+     - Files
+   * - ``capi_xcvr``
+     - Intel GTS (Agilex 5): refclk-ready PIO bit, GTS PLL refclk request,
+       axi_xcvr reset / ready
+     - ``platform/altera/altera_capi_xcvr_gts.{c,h}``
+   * - ``capi_cache``
+     - Nios V HAL
+     - ``platform/altera/altera_capi_cache.c``
+   * - ``capi_cache``
+     - Xilinx standalone BSP
+     - ``platform/xilinx/xilinx_capi_cache.c``
+
+The other interfaces have backends under ``platform/altera``,
+``platform/xilinx``, ``platform/stm32`` and ``platform/maxim``; each
+directory's ``CMakeLists.txt`` lists what it provides.

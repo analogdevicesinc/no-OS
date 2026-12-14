@@ -36,5 +36,6 @@ no_os_sources_ifdef(CONFIG_CAPI_I2C   ${CMAKE_CURRENT_SOURCE_DIR}/xilinx_capi_i2
 # alloc / time (no XPAR guard — always valid on the PS)
 no_os_sources_ifdef(CONFIG_CAPI_ALLOC ${CMAKE_CURRENT_SOURCE_DIR}/xilinx_capi_alloc.c)
 no_os_sources_ifdef(CONFIG_CAPI_TIME  ${CMAKE_CURRENT_SOURCE_DIR}/xilinx_capi_time.c)
+no_os_sources_ifdef(CONFIG_CAPI_CACHE ${CMAKE_CURRENT_SOURCE_DIR}/xilinx_capi_cache.c)
 
 target_include_directories(no-os PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

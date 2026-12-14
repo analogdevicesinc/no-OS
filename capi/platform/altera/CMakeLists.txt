@@ -14,5 +14,7 @@ no_os_sources_ifdef(CONFIG_CAPI_GPIO  ${CMAKE_CURRENT_SOURCE_DIR}/altera_capi_gp
 no_os_sources_ifdef(CONFIG_CAPI_IRQ   ${CMAKE_CURRENT_SOURCE_DIR}/altera_capi_irq.c)
 no_os_sources_ifdef(CONFIG_CAPI_SPI   ${CMAKE_CURRENT_SOURCE_DIR}/altera_capi_spi.c)
 no_os_sources_ifdef(CONFIG_CAPI_TIMER ${CMAKE_CURRENT_SOURCE_DIR}/altera_capi_timer.c)
+no_os_sources_ifdef(CONFIG_CAPI_XCVR  ${CMAKE_CURRENT_SOURCE_DIR}/altera_capi_xcvr_gts.c)
+no_os_sources_ifdef(CONFIG_CAPI_CACHE ${CMAKE_CURRENT_SOURCE_DIR}/altera_capi_cache.c)
 
 target_include_directories(no-os PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
