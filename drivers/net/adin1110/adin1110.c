@@ -779,6 +779,10 @@ int adin1110_mdio_read(struct adin1110_desc *desc, uint32_t phy_id,
 	uint32_t val = 0;
 	int ret;
 
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
 	/* Use clause 22 for the MDIO register addressing */
 	val = no_os_field_prep(ADIN1110_MDIO_ST, 0x1) |
 	      no_os_field_prep(ADIN1110_MDIO_OP, ADIN1110_MDIO_OP_RD) |
@@ -787,20 +791,22 @@ int adin1110_mdio_read(struct adin1110_desc *desc, uint32_t phy_id,
 
 	ret = adin1110_reg_write(desc, ADIN1110_MDIOACC(0), val);
 	if (ret)
-		return ret;
+		goto out;
 
 	/* The PHY will set the MDIO_TRDONE bit to 1 once a transaction completes */
 	while (!mdio_done) {
 		ret = adin1110_reg_read(desc, ADIN1110_MDIOACC(0), &mdio_val);
 		if (ret)
-			return ret;
+			goto out;
 
 		mdio_done = no_os_field_get(ADIN1110_MDIO_TRDONE, mdio_val);
 	}
 
 	*data = no_os_field_get(ADIN1110_MDIO_DATA, mdio_val);
 
-	return 0;
+out:
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
@@ -817,7 +823,10 @@ int adin1110_mdio_write(struct adin1110_desc *desc, uint32_t phy_id,
 	uint32_t mdio_done = 0;
 	uint32_t mdio_val;
 	uint32_t val;
-	int ret;
+	int ret = adin1110_access_begin(desc);
+
+	if (ret)
+		return ret;
 
 	/* Use clause 22 for the MDIO register addressing */
 	val = no_os_field_prep(ADIN1110_MDIO_ST, 0x1) |
@@ -828,18 +837,20 @@ int adin1110_mdio_write(struct adin1110_desc *desc, uint32_t phy_id,
 
 	ret = adin1110_reg_write(desc, ADIN1110_MDIOACC(0), val);
 	if (ret)
-		return ret;
+		goto out;
 
 	/* The PHY will set the MDIO_TRDONE bit to 1 once a transaction completes */
 	while (!mdio_done) {
 		ret = adin1110_reg_read(desc, ADIN1110_MDIOACC(0), &mdio_val);
 		if (ret)
-			return ret;
+			goto out;
 
 		mdio_done = no_os_field_get(ADIN1110_MDIO_TRDONE, mdio_val);
 	}
 
-	return 0;
+out:
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
@@ -859,6 +870,10 @@ int adin1110_mdio_write_c45(struct adin1110_desc *desc, uint32_t phy_id,
 	uint32_t val;
 	int ret;
 
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
 	val = no_os_field_prep(ADIN1110_MDIO_ST, 0x0) |
 	      no_os_field_prep(ADIN1110_MDIO_OP, ADIN1110_MDIO_OP_ADDR) |
 	      no_os_field_prep(ADIN1110_MDIO_PRTAD, phy_id) |
@@ -867,7 +882,7 @@ int adin1110_mdio_write_c45(struct adin1110_desc *desc, uint32_t phy_id,
 
 	ret = adin1110_reg_write(desc, ADIN1110_MDIOACC(0), val);
 	if (ret)
-		return ret;
+		goto out;
 
 	val = no_os_field_prep(ADIN1110_MDIO_ST, 0x0) |
 	      no_os_field_prep(ADIN1110_MDIO_OP, ADIN1110_MDIO_OP_WR) |
@@ -877,13 +892,13 @@ int adin1110_mdio_write_c45(struct adin1110_desc *desc, uint32_t phy_id,
 
 	ret = adin1110_reg_write(desc, ADIN1110_MDIOACC(1), val);
 	if (ret)
-		return ret;
+		goto out;
 
 	/* The PHY will set the MDIO_TRDONE bit to 1 once a transaction completes */
 	while (!mdio_done) {
 		ret = adin1110_reg_read(desc, ADIN1110_MDIOACC(0), &mdio_val);
 		if (ret)
-			return ret;
+			goto out;
 
 		mdio_done = no_os_field_get(ADIN1110_MDIO_TRDONE, mdio_val);
 	}
@@ -892,12 +907,14 @@ int adin1110_mdio_write_c45(struct adin1110_desc *desc, uint32_t phy_id,
 	while (!mdio_done) {
 		ret = adin1110_reg_read(desc, ADIN1110_MDIOACC(1), &mdio_val);
 		if (ret)
-			return ret;
+			goto out;
 
 		mdio_done = no_os_field_get(ADIN1110_MDIO_TRDONE, mdio_val);
 	}
 
-	return 0;
+out:
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
@@ -917,6 +934,10 @@ int adin1110_mdio_read_c45(struct adin1110_desc *desc, uint32_t phy_id,
 	uint32_t val;
 	int ret;
 
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
 	val = no_os_field_prep(ADIN1110_MDIO_ST, 0x0) |
 	      no_os_field_prep(ADIN1110_MDIO_OP, ADIN1110_MDIO_OP_ADDR) |
 	      no_os_field_prep(ADIN1110_MDIO_PRTAD, phy_id) |
@@ -925,12 +946,12 @@ int adin1110_mdio_read_c45(struct adin1110_desc *desc, uint32_t phy_id,
 
 	ret = adin1110_reg_write(desc, ADIN1110_MDIOACC(0), val);
 	if (ret)
-		return ret;
+		goto out;
 
 	while (!mdio_done) {
 		ret = adin1110_reg_read(desc, ADIN1110_MDIOACC(0), &mdio_val);
 		if (ret)
-			return ret;
+			goto out;
 
 		mdio_done = no_os_field_get(ADIN1110_MDIO_TRDONE, mdio_val);
 	}
@@ -942,20 +963,22 @@ int adin1110_mdio_read_c45(struct adin1110_desc *desc, uint32_t phy_id,
 
 	ret = adin1110_reg_write(desc, ADIN1110_MDIOACC(1), val);
 	if (ret)
-		return ret;
+		goto out;
 
 	mdio_done = 0;
 	while (!mdio_done) {
 		ret = adin1110_reg_read(desc, ADIN1110_MDIOACC(1), &mdio_val);
 		if (ret)
-			return ret;
+			goto out;
 
 		mdio_done = no_os_field_get(ADIN1110_MDIO_TRDONE, mdio_val);
 	}
 
 	*data = no_os_field_get(ADIN1110_MDIO_DATA, mdio_val);
 
-	return 0;
+out:
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
@@ -974,6 +997,12 @@ int adin1110_set_mac_addr(struct adin1110_desc *desc,
 	int ret;
 	int i;
 
+	if (!mac_address)
+		return -EINVAL;
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
 	addr_upr = no_os_get_unaligned_be16(&mac_address[0]);
 
 	/* Forward frames from both ports to the host */
@@ -985,14 +1014,14 @@ int adin1110_set_mac_addr(struct adin1110_desc *desc,
 	for (i = 0; i < ADIN1110_ADDR_FILT_LEN; i++) {
 		ret = adin1110_reg_read(desc, ADIN1110_MAC_ADDR_FILT_UPR_REG(i), &temp);
 		if (ret)
-			return ret;
+			goto out;
 
 		if (temp != 0)
 			continue;
 
 		ret = adin1110_reg_read(desc, ADIN1110_MAC_ADDR_FILT_LWR_REG(i), &temp);
 		if (ret)
-			return ret;
+			goto out;
 
 		if (temp == 0)
 			break;
@@ -1000,11 +1029,14 @@ int adin1110_set_mac_addr(struct adin1110_desc *desc,
 
 	ret = adin1110_reg_write(desc, ADIN1110_MAC_ADDR_FILT_UPR_REG(i), addr_upr);
 	if (ret)
-		return ret;
+		goto out;
 
 	addr_lwr = no_os_get_unaligned_be32(&mac_address[2]);
 
-	return adin1110_reg_write(desc, ADIN1110_MAC_ADDR_FILT_LWR_REG(i), addr_lwr);
+	ret = adin1110_reg_write(desc, ADIN1110_MAC_ADDR_FILT_LWR_REG(i), addr_lwr);
+out:
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
@@ -1022,13 +1054,19 @@ int adin1110_clear_mac_addr(struct adin1110_desc *desc,
 	int ret;
 	int i;
 
+	if (!mac_address)
+		return -EINVAL;
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
 	addr_upr = no_os_get_unaligned_be16(&mac_address[0]);
 	addr_lwr = no_os_get_unaligned_be32(&mac_address[2]);
 
 	for (i = 0; i < ADIN1110_ADDR_FILT_LEN; i++) {
 		ret = adin1110_reg_read(desc, ADIN1110_MAC_ADDR_FILT_UPR_REG(i), &temp);
 		if (ret)
-			return ret;
+			goto out;
 
 		temp &= ADIN1110_MAC_ADDR_UPR_MASK;
 		if (addr_upr != temp)
@@ -1036,20 +1074,23 @@ int adin1110_clear_mac_addr(struct adin1110_desc *desc,
 
 		ret = adin1110_reg_read(desc, ADIN1110_MAC_ADDR_FILT_LWR_REG(i), &temp);
 		if (ret)
-			return ret;
+			goto out;
 
 		if (addr_lwr == temp) {
 			ret = adin1110_reg_write(desc, ADIN1110_MAC_ADDR_FILT_UPR_REG(i), 0);
 			if (ret)
-				return ret;
+				goto out;
 
 			ret = adin1110_reg_write(desc, ADIN1110_MAC_ADDR_FILT_LWR_REG(i), 0);
 			if (ret)
-				return ret;
+				goto out;
 		}
 	}
 
-	return 0;
+	ret = 0;
+out:
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
