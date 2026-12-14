@@ -20,6 +20,9 @@
 #include "no_os_axi_io.h"
 #include "no_os_delay.h"
 #include "no_os_print_log.h"
+#ifdef CONFIG_CAPI_XCVR
+#include "axi_jesd204_capi_xcvr.h"
+#endif
 #ifdef CONFIG_ALTERA_PLATFORM_NIOSV
 #include "altera_gts_xcvr.h"
 #endif
@@ -657,6 +660,14 @@ static int axi_jesd204_tx_jesd204_link_pre_setup(struct jesd204_dev *jdev,
 	 */
 	altera_gts_xcvr_reset(jesd->name, jesd->xcvr_base);
 #endif
+#ifdef CONFIG_CAPI_XCVR
+	/* Released at LINK_PRE_SETUP for the reason given above. */
+	if (jesd->xcvr) {
+		ret = axi_jesd204_xcvr_release(jesd->name, jesd->xcvr);
+		if (ret)
+			return ret;
+	}
+#endif
 
 	return JESD204_STATE_CHANGE_DONE;
 }
@@ -688,6 +699,13 @@ static int axi_jesd204_tx_jesd204_link_setup(struct jesd204_dev *jdev,
 		pr_err("%s: Link%u GTS refclk setup failed (%d)\n",
 		       __func__, lnk->link_id, ret);
 		return ret;
+	}
+#endif
+#ifdef CONFIG_CAPI_XCVR
+	if (jesd->xcvr) {
+		ret = axi_jesd204_xcvr_refclk(jesd->name, jesd->xcvr);
+		if (ret)
+			return ret;
 	}
 #endif
 
@@ -1000,6 +1018,9 @@ int32_t axi_jesd204_tx_init(struct axi_jesd204_tx **jesd204,
 		no_os_gpio_get_optional(&jesd->refclk_ready, init->refclk_ready);
 	jesd->gts_pll_base = init->gts_pll_base;
 	jesd->xcvr_base = init->xcvr_base;
+#endif
+#ifdef CONFIG_CAPI_XCVR
+	jesd->xcvr = init->xcvr;
 #endif
 
 	ret = jesd204_dev_register(&jesd->jdev, &jesd204_axi_jesd204_tx_init);
