@@ -770,6 +770,16 @@ int adin1110_get_rx_frame(struct adin1110_desc *, uint32_t,
 int adin1110_put_rx_frame(struct adin1110_desc *,
 			  struct oa_tc6_frame_buffer *);
 
+/* Set the application callback for a frame or status event. */
+int adin1110_register_callback(struct adin1110_desc *, enum adin1110_event,
+			       adin1110_event_cb_t, void *);
+
+/* Run the frame datapath once; deferred while a DMA transfer is in flight. */
+int adin1110_poll(struct adin1110_desc *);
+
+/* Check whether a datapath DMA transfer is still in flight. */
+bool adin1110_xfer_in_flight(struct adin1110_desc *);
+
 /* Write a PHY register using clause 22 */
 int adin1110_mdio_write(struct adin1110_desc *, uint32_t, uint32_t, uint16_t);
 

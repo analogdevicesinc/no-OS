@@ -2837,6 +2837,94 @@ int adin1110_read_fifo(struct adin1110_desc *desc, uint32_t port,
 }
 
 /**
+ * @brief Set the application callback of an event. TX/RX done and error
+ *        events work in both SPI modes. The
+ *        link registration enables PHY interrupts on both ADIN2111 ports.
+ *        Generic SPI services status through its IRQ dispatcher; OA reports
+ *        error snapshots, polls link changes while idle and polls the egress
+ *        capture flags after a frame requested a time stamp.
+ * @param desc - the device descriptor
+ * @param event - the event to report
+ * @param cb - the callback, NULL to drop it
+ * @param arg - passed to the callback
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_register_callback(struct adin1110_desc *desc,
+			       enum adin1110_event event,
+			       adin1110_event_cb_t cb, void *arg)
+{
+	struct adin1110_std_spi *std_spi;
+	uint32_t port;
+	uint16_t value;
+	int ret;
+
+	if (!desc || (unsigned int)event >= ADIN1110_EVT_MAX)
+		return -EINVAL;
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
+	std_spi = &desc->std_spi;
+
+	if (event == ADIN1110_EVT_TX_DONE || event == ADIN1110_EVT_RX_DONE ||
+	    event == ADIN1110_EVT_TX_ERROR || event == ADIN1110_EVT_RX_ERROR) {
+		std_spi->cb[event] = cb;
+		std_spi->cb_arg[event] = arg;
+		ret = 0;
+		goto out;
+	}
+
+	/* OA reports error snapshots; link changes are polled when its bus is idle. */
+	if (!desc->mac_desc) {
+		ret = -EINVAL;
+		goto out;
+	}
+
+	if (!desc->oa_tc6_spi) {
+		ret = adin1110_std_spi_bus_wait(desc);
+		if (ret)
+			goto out;
+	}
+
+	if (cb && event == ADIN1110_EVT_LINK_CHANGE && desc->chip_type == ADIN2111) {
+		for (port = ADIN2111_PORT_1; port < ADIN2111_PORTS; port++) {
+			ret = adin1110_mdio_read_c45(desc, ADIN1110_MDIO_PHY_ID(port),
+					ADIN1110_PHY_SUBSYS_MMD,
+					ADIN1110_PHY_SUBSYS_IRQ_MASK_REG, &value);
+			if (ret)
+				goto out;
+
+			value |= ADIN1110_PHY_LINK_STAT_CHNG;
+			ret = adin1110_mdio_write_c45(desc, ADIN1110_MDIO_PHY_ID(port),
+					ADIN1110_PHY_SUBSYS_MMD,
+					ADIN1110_PHY_SUBSYS_IRQ_MASK_REG, value);
+			if (ret)
+				goto out;
+		}
+	}
+	/* OA leaves TTSCA masked: a capture flag would keep EXST set, it is polled instead */
+	if (cb && (event == ADIN1110_EVT_LINK_CHANGE ||
+		   (event == ADIN1110_EVT_TIMESTAMP_RDY && !desc->oa_tc6_spi))) {
+		ret = adin1110_mac_configure_event_irq(desc->mac_desc,
+				event == ADIN1110_EVT_LINK_CHANGE,
+				event == ADIN1110_EVT_TIMESTAMP_RDY,
+				&std_spi->imask0, &std_spi->imask1);
+		if (ret)
+			goto out;
+	}
+
+	std_spi->cb[event] = cb;
+	std_spi->cb_arg[event] = arg;
+	if (event == ADIN1110_EVT_LINK_CHANGE)
+		std_spi->link_valid = false;
+
+	ret = 0;
+out:
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
  * @brief Reset the MAC device.
  * @param desc - the device descriptor
  * @return 0 in case of success, negative error code otherwise
