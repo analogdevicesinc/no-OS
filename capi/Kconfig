@@ -72,4 +72,22 @@ config CAPI_CLK
 	bool "CAPI CLK"
 	default n
 
+config CAPI_XCVR
+	bool "CAPI transceiver"
+	default n
+	select CAPI_ALLOC
+	select CAPI_TIME
+	help
+	  Vendor-neutral transceiver (SERDES PHY) interface: reference-clock
+	  enable, reset, ready and lane rate, with one backend per
+	  transceiver family. The JESD204 link cores use it when given a
+	  transceiver handle.
+
+config CAPI_CACHE
+	bool "CAPI cache"
+	default n
+	help
+	  Data-cache flush and invalidate by address range, for buffers
+	  shared with a DMA controller.
+
 endif # CAPI
