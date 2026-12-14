@@ -823,4 +823,27 @@ int adin1110_init(struct adin1110_desc **, struct adin1110_init_param *);
 /* Free a device descriptor */
 int adin1110_remove(struct adin1110_desc *);
 
+/* Functions for ADIN2111 only. */
+
+/* Send a TX frame to either port 1 or port 2, the auto-selected port, or both ports */
+int adin2111_submit_tx_frame(struct adin1110_desc *, enum adin2111_tx_port,
+			     struct adin1110_eth_buff *,
+			     enum adin1110_mac_egress_capture);
+
+/* Get the port a destination MAC address was last received on (ADIN2111). */
+int adin2111_fwd_lookup(struct adin1110_desc *, const uint8_t *, uint32_t *);
+
+/* Age the forwarding table (ADIN2111). */
+int adin2111_fwd_age_tick(struct adin1110_desc *);
+
+/* Empty the forwarding table (ADIN2111). */
+int adin2111_fwd_clear(struct adin1110_desc *);
+
+/* Enable or disable forwarding of unknown-destination frames from a port to the other port (ADIN2111). */
+int adin2111_set_port_forward_mode(struct adin1110_desc *, enum adin2111_port,
+				 bool);
+/* Read whether unknown-destination frames are forwarded from a port to the other port (ADIN2111). */
+int adin2111_get_port_forward_mode(struct adin1110_desc *, enum adin2111_port,
+				 bool *);
+
 #endif
