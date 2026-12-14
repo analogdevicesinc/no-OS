@@ -1312,6 +1312,44 @@ static void adin1110_rx_queue_done(struct adin1110_desc *desc,
 }
 
 /**
+ * @brief Check a received time stamp against TIME_STAMP_PARITY, which makes
+ *        the time stamp and parity bit together hold an odd number of ones.
+ * @param ts - the time stamp bytes
+ * @param len - 4 or 8
+ * @param parity - the TIME_STAMP_PARITY bit of the frame header
+ * @return true if the parity matches
+ */
+static bool adin1110_ts_parity_ok(const uint8_t *ts, uint32_t len, bool parity)
+{
+	uint8_t byte = 0;
+	uint32_t i;
+
+	for (i = 0; i < len; i++)
+		byte ^= ts[i];
+
+	byte ^= byte >> 4;
+	byte ^= byte >> 2;
+	byte ^= byte >> 1;
+
+	return (byte & 1U) != (parity ? 1U : 0U);
+}
+
+static void adin1110_decode_rx_timestamp(struct adin1110_eth_buff *eth_buff,
+				uint8_t *ts, uint32_t ts_len, uint16_t frame_hdr)
+{
+	if (ts_len == ADIN1110_RX_TS_MAX_LEN) {
+		eth_buff->timestamp_ext = no_os_get_unaligned_be32(ts);
+		eth_buff->timestamp = no_os_get_unaligned_be32(ts + 4);
+	} else if (ts_len) {
+		eth_buff->timestamp = no_os_get_unaligned_be32(ts);
+	}
+	eth_buff->timestamp_valid = ts_len &&
+		adin1110_ts_parity_ok(ts, ts_len,
+				      no_os_field_get(ADIN1110_FRAME_HDR_TS_PARITY,
+						      frame_hdr));
+}
+
+/**
  * @brief Notify the driver that the device asserted its interrupt line.
  *
  * Safe to call from an ISR. In OPEN Alliance mode the next datapath poll
