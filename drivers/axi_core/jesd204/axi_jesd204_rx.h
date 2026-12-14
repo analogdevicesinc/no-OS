@@ -24,6 +24,10 @@ struct jesd204_rx_config {
 	uint8_t subclass_version;
 };
 
+#ifdef CONFIG_CAPI_XCVR
+struct capi_xcvr_handle;
+#endif
+
 /**
  * @struct jesd204_rx
  * @brief JESD204B/C Receive Peripheral Device Structure.
@@ -69,6 +73,10 @@ struct axi_jesd204_rx {
 	/** Optional Intel axi_xcvr (link_management) window base address */
 	uint32_t xcvr_base;
 #endif
+#ifdef CONFIG_CAPI_XCVR
+	/** Optional CAPI transceiver; brought up at JESD204 link setup */
+	struct capi_xcvr_handle *xcvr;
+#endif
 };
 
 /**
@@ -103,6 +111,10 @@ struct jesd204_rx_init {
 	uint32_t gts_pll_base;
 	/** Optional Intel axi_xcvr (link_management) window base address */
 	uint32_t xcvr_base;
+#endif
+#ifdef CONFIG_CAPI_XCVR
+	/** Optional CAPI transceiver; brought up at JESD204 link setup */
+	struct capi_xcvr_handle *xcvr;
 #endif
 };
 

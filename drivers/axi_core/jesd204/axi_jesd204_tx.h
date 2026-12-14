@@ -37,6 +37,10 @@ struct jesd204_tx_config {
 	bool high_density;
 };
 
+#ifdef CONFIG_CAPI_XCVR
+struct capi_xcvr_handle;
+#endif
+
 /**
  * @struct jesd204_tx
  * @brief JESD204B/C Transmit Peripheral Device Structure.
@@ -79,6 +83,10 @@ struct axi_jesd204_tx {
 	uint32_t gts_pll_base;
 	/** Optional Intel axi_xcvr (link_management) window base address */
 	uint32_t xcvr_base;
+#endif
+#ifdef CONFIG_CAPI_XCVR
+	/** Optional CAPI transceiver; brought up at JESD204 link setup */
+	struct capi_xcvr_handle *xcvr;
 #endif
 };
 
@@ -124,6 +132,10 @@ struct jesd204_tx_init {
 	uint32_t gts_pll_base;
 	/** Optional Intel axi_xcvr (link_management) window base address */
 	uint32_t xcvr_base;
+#endif
+#ifdef CONFIG_CAPI_XCVR
+	/** Optional CAPI transceiver; brought up at JESD204 link setup */
+	struct capi_xcvr_handle *xcvr;
 #endif
 };
 
