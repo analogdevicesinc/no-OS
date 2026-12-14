@@ -3203,10 +3203,24 @@ int adin1110_read_fifo(struct adin1110_desc *desc, uint32_t port,
 	uint32_t frame_size;
 	uint32_t fifo_reg;
 	uint32_t xfer_len;
+	uint32_t ts_len = 0;
+	uint16_t frame_hdr;
 	int ret;
+
+	if (!desc || !eth_buff)
+		return -EINVAL;
 
 	if (port >= driver_data[desc->chip_type].num_ports)
 		return -EINVAL;
+
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
+	eth_buff->port = port;
+	eth_buff->prio = false;
+	eth_buff->timestamp_valid = false;
+	eth_buff->fcs_error = false;
 
 #if defined(CONFIG_OA_TC6)
 	if (desc->oa_tc6_spi) {
@@ -3214,19 +3228,32 @@ int adin1110_read_fifo(struct adin1110_desc *desc, uint32_t port,
 
 		ret = adin1110_get_rx_frame(desc, port, &frame);
 		if (ret)
-			return ret;
+			goto out;
 
-		field_offset = 0;
+		field_offset = adin1110_oa_rx_ts(desc, frame, &eth_buff->timestamp_valid,
+						 &eth_buff->timestamp,
+						 &eth_buff->timestamp_ext);
 		memcpy((void *)&eth_buff->mac_dest[0], &frame->data[field_offset],
 		       ADIN1110_ETH_HDR_LEN);
-		field_offset += ADIN1110_ETH_HDR_LEN;
-		memcpy(eth_buff->payload, &frame->data[field_offset],
-		       frame->len - ADIN1110_ETH_HDR_LEN);
-		eth_buff->len = frame->len;
+		memcpy(eth_buff->payload, &frame->data[field_offset + ADIN1110_ETH_HDR_LEN],
+		       frame->len - field_offset - ADIN1110_ETH_HDR_LEN);
+		eth_buff->len = frame->len - field_offset;
+		dynamic_table_learn(desc, eth_buff->mac_source, port);
 
-		return adin1110_put_rx_frame(desc, frame);
+		ret = adin1110_put_rx_frame(desc, frame);
+		goto out;
 	}
 #endif
+
+	if (desc->std_spi_async) {
+		/* High priority frames first */
+		ret = 0;
+		if (desc->rx_hi_prio)
+			ret = adin1110_read_fifo_async(desc, port, true, eth_buff);
+		if (!ret && !(desc->rx_hi_prio && eth_buff->len))
+			ret = adin1110_read_fifo_async(desc, port, false, eth_buff);
+		goto out;
+	}
 
 	if (!port) {
 		fifo_reg = ADIN1110_RX_REG;
@@ -3236,45 +3263,134 @@ int adin1110_read_fifo(struct adin1110_desc *desc, uint32_t port,
 		fifo_fsize_reg = ADIN2111_RX_P2_FSIZE_REG;
 	}
 
+	ret = adin1110_std_spi_flush(desc);
+	if (ret)
+		goto out;
+
 	ret = adin1110_reg_read(desc, fifo_fsize_reg, &frame_size);
 	if (ret)
-		return ret;
+		goto out;
 
-	if (frame_size < ADIN1110_FRAME_HEADER_LEN + ADIN1110_FEC_LEN)
-		return 0;
-
-	memset(desc->data, 0, ADIN1110_BUFF_LEN);
-	no_os_put_unaligned_be16(fifo_reg, &desc->data[0]);
-	desc->data[0] |= ADIN1110_SPI_CD;
-	desc->data[2] = 0x0;
-
-	if (desc->append_crc) {
-		desc->data[2] = no_os_crc8(_crc_table, desc->data, 2, 0);
-		desc->data[3] = 0x0;
-		field_offset++;
+	if (frame_size < ADIN1110_FRAME_HEADER_LEN + ADIN1110_FEC_LEN) {
+		ret = 0;
+		goto out;
 	}
 
-	/* Set the port from which to receive the frame */
-	no_os_put_unaligned_be16(port, &desc->data[field_offset]);
+	/* The caller's payload holds ADIN1110_ETH_MAX_LEN + FCS: read out and drop */
+		if (frame_size - ADIN1110_FRAME_HEADER_LEN > ADIN1110_ETH_MAX_LEN +
+			ADIN1110_FCS_LEN + (desc->std_spi.ts_expect ? desc->std_spi.ts_width : 0)) {
+		ret = adin1110_drain_frame(desc, fifo_reg, frame_size);
+		goto out;
+	}
+
+	memset(desc->data, 0, ADIN1110_BUFF_LEN);
+	field_offset = adin1110_std_fifo_hdr(desc, desc->data, fifo_reg, false,
+					 no_os_field_prep(ADIN1110_FRAME_HDR_PORT, port));
 	rounded_len = no_os_align(frame_size, 4);
 
 	/* Can only read multiples of 4 bytes (the last bytes might be 0) */
 	xfer_len = rounded_len + field_offset;
+	if (xfer_len > ADIN1110_BUFF_LEN) {
+		ret = adin1110_drain_frame(desc, fifo_reg, frame_size);
+		goto out;
+	}
+
 	field_offset += ADIN1110_FRAME_HEADER_LEN;
 
 	/** Burst read the whole frame */
-	ret = adin1110_spi_xfer(desc, xfer_len);
+	ret = adin1110_spi_xfer(desc, desc->data, xfer_len);
+	if (ret)
+		goto out;
+
+	frame_hdr = no_os_get_unaligned_be16(&desc->data[field_offset -
+							ADIN1110_FRAME_HEADER_LEN]);
+	eth_buff->prio = no_os_field_get(ADIN1110_FRAME_HDR_PRIO, frame_hdr);
+	if (no_os_field_get(ADIN1110_FRAME_HDR_TS_PRESENT, frame_hdr)) {
+		ts_len = desc->std_spi.ts_width;
+		if (!ts_len) {
+			ret = 0;
+			goto out;
+		}
+	}
+
+	frame_size -= ADIN1110_FRAME_HEADER_LEN;
+	if (frame_size < ts_len + ADIN1110_ETH_HDR_LEN + ADIN1110_FCS_LEN ||
+	    frame_size - ts_len > ADIN1110_ETH_MAX_LEN + ADIN1110_FCS_LEN) {
+		ret = 0;
+		goto out;
+	}
+
+	if (ts_len) {
+		adin1110_decode_rx_timestamp(eth_buff, &desc->data[field_offset],
+					    ts_len, frame_hdr);
+		field_offset += ts_len;
+		frame_size -= ts_len;
+	}
+
+	payload_length = frame_size - ADIN1110_ETH_HDR_LEN;
+	if (desc->sw_fcs &&
+	    !adin1110_fcs_ok(&desc->data[field_offset], frame_size - ADIN1110_FCS_LEN)) {
+		eth_buff->fcs_error = true;
+		desc->std_spi.rx_fcs_errors++;
+	}
+
+	memcpy((void *)&eth_buff->mac_dest[0], &desc->data[field_offset],
+	       ADIN1110_ETH_HDR_LEN);
+
+	if (!eth_buff->fcs_error)
+		dynamic_table_learn(desc, eth_buff->mac_source, port);
+
+	field_offset += ADIN1110_ETH_HDR_LEN;
+	memcpy(eth_buff->payload, &desc->data[field_offset], payload_length);
+	eth_buff->len = frame_size;
+
+	ret = 0;
+out:
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Read a frame of one priority. With rx_hi_prio each priority has its
+ *        own RX queue; otherwise all frames are low priority ones and
+ *        adin1110_read_fifo() is used.
+ * @param desc - the device descriptor
+ * @param port - the port from which the frame shall be received.
+ * @param hp - read a high priority frame
+ * @param eth_buff - the frame to be received; ->len is 0 if there is none.
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_read_fifo_prio(struct adin1110_desc *desc, uint32_t port, bool hp,
+			    struct adin1110_eth_buff *eth_buff)
+{
+	int ret;
+
+	if (!desc || !eth_buff)
+		return -EINVAL;
+
+	if (!desc->rx_hi_prio) {
+		if (!hp) {
+			ret = adin1110_read_fifo(desc, port, eth_buff);
+			adin1110_record_error(desc, ret);
+			return ret;
+		}
+
+		eth_buff->len = 0;
+		return 0;
+	}
+
+	if (port >= driver_data[desc->chip_type].num_ports)
+		return -EINVAL;
+
+	ret = adin1110_access_begin(desc);
 	if (ret)
 		return ret;
 
-	payload_length = frame_size - ADIN1110_FRAME_HEADER_LEN - ADIN1110_ETH_HDR_LEN;
-	memcpy((void *)&eth_buff->mac_dest[0], &desc->data[field_offset],
-	       ADIN1110_ETH_HDR_LEN);
-	field_offset += ADIN1110_ETH_HDR_LEN;
-	memcpy(eth_buff->payload, &desc->data[field_offset], payload_length);
-	eth_buff->len = frame_size - ADIN1110_FRAME_HEADER_LEN;
+	ret = adin1110_read_fifo_async(desc, port, hp, eth_buff);
+	adin1110_record_error(desc, ret);
+	adin1110_access_end(desc);
 
-	return 0;
+	return ret;
 }
 
 /**
