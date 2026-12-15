@@ -53,6 +53,9 @@ extern int example_main(void);
 #include <xinterrupt_wrap.h>
 
 static XGpio gpio_irq_inst;
+/* Set only once arm() has initialized gpio_irq_inst; ack/disarm on a
+ * never-armed instance would trip the driver's IsReady assert and hang. */
+static bool gpio_irq_armed;
 
 #define GPIO_IRQ_CH1_MASK	0x1U	/* XGpio channel-1 interrupt bit */
 
@@ -82,6 +85,7 @@ int platform_gpio_irq_arm(uint32_t *irq_line)
 	XGpio_InterruptClear(&gpio_irq_inst, GPIO_IRQ_CH1_MASK);
 	XGpio_InterruptEnable(&gpio_irq_inst, GPIO_IRQ_CH1_MASK);
 	XGpio_InterruptGlobalEnable(&gpio_irq_inst);
+	gpio_irq_armed = true;
 
 #if (XPAR_XGPIO_1_INTERRUPT_PARENT & 0x1U)
 	/* Fabric line is an AXI INTC input (raw local number). */
@@ -97,7 +101,12 @@ int platform_gpio_irq_arm(uint32_t *irq_line)
 
 bool platform_gpio_irq_ack(void)
 {
-	uint32_t status = XGpio_InterruptGetStatus(&gpio_irq_inst);
+	uint32_t status;
+
+	if (!gpio_irq_armed)
+		return false;
+
+	status = XGpio_InterruptGetStatus(&gpio_irq_inst);
 
 	if (status & GPIO_IRQ_CH1_MASK) {
 		XGpio_InterruptClear(&gpio_irq_inst, GPIO_IRQ_CH1_MASK);
@@ -108,10 +117,14 @@ bool platform_gpio_irq_ack(void)
 
 void platform_gpio_irq_disarm(void)
 {
+	if (!gpio_irq_armed)
+		return;
+
 	XGpio_InterruptDisable(&gpio_irq_inst, GPIO_IRQ_CH1_MASK);
+	gpio_irq_armed = false;
 }
 
-#else /* GPIO_SEL_PS */
+#elif defined(GPIO_SEL_PS)
 /*
  * PS backend: a whole XGpioPs bank shares one GIC line (XPS_GPIO_INT_ID); the
  * per-pin config/status live in the GPIO regs. The PS GPIO interrupt is a fixed
@@ -120,6 +133,9 @@ void platform_gpio_irq_disarm(void)
 #include <xgpiops.h>
 
 static XGpioPs gpio_irq_inst;
+/* Set only once arm() has initialized gpio_irq_inst; ack/disarm on a
+ * never-armed instance would trip the driver's IsReady assert and hang. */
+static bool gpio_irq_armed;
 
 int platform_gpio_irq_arm(uint32_t *irq_line)
 {
@@ -141,6 +157,7 @@ int platform_gpio_irq_arm(uint32_t *irq_line)
 			       XGPIOPS_IRQ_TYPE_EDGE_RISING);
 	XGpioPs_IntrClearPin(&gpio_irq_inst, GPIO_INPUT_PIN);
 	XGpioPs_IntrEnablePin(&gpio_irq_inst, GPIO_INPUT_PIN);
+	gpio_irq_armed = true;
 
 	*irq_line = CAPI_IRQ_XILINX_GIC(XPS_GPIO_INT_ID);
 	return 0;
@@ -148,8 +165,12 @@ int platform_gpio_irq_arm(uint32_t *irq_line)
 
 bool platform_gpio_irq_ack(void)
 {
-	uint32_t status = XGpioPs_IntrGetStatusPin(&gpio_irq_inst,
-			  GPIO_INPUT_PIN);
+	uint32_t status;
+
+	if (!gpio_irq_armed)
+		return false;
+
+	status = XGpioPs_IntrGetStatusPin(&gpio_irq_inst, GPIO_INPUT_PIN);
 
 	if (status)
 		XGpioPs_IntrClearPin(&gpio_irq_inst, GPIO_INPUT_PIN);
@@ -159,10 +180,14 @@ bool platform_gpio_irq_ack(void)
 
 void platform_gpio_irq_disarm(void)
 {
+	if (!gpio_irq_armed)
+		return;
+
 	XGpioPs_IntrDisablePin(&gpio_irq_inst, GPIO_INPUT_PIN);
+	gpio_irq_armed = false;
 }
 
-#endif /* GPIO_SEL_PL / GPIO_SEL_PS */
+#endif /* GPIO_SEL_PL / GPIO_SEL_PS (none: GPIO and IRQ suites compile out) */
 
 #ifdef UART_ASYNC_OPS
 /*
