@@ -306,6 +306,55 @@ NVIC (IRQ/FIFO); DMA is memory-to-memory only.
 UART0 is the console only; the second (async) UART is not mapped, so the whole
 UART group skips.
 
+Wiring - VPK180 (Versal)
+------------------------
+
+Versal Premium VPK180 with the AD9082 reference design
+(``system_top_def_versal_9082.xsa``). The console is the PS UART (an Arm PL011),
+115200 baud. Build for the Cortex-A72 by default, or pass
+``-DXILINX_CPU=cortexr5`` to build for the Cortex-R5 (``--target flash``
+cannot program the Cortex-R5 yet):
+
+.. code-block:: bash
+
+	cmake -B build-vpk180 --preset vpk180 \
+	    -DPROJECT_DEFCONFIG=capi_selftest/loopback.conf \
+	    -DHARDWARE=<path>/system_top_def_versal_9082.xsa
+	cmake --build build-vpk180 --target capi_selftest -j$(nproc)
+	cmake --build build-vpk180 --target flash
+
+The board has no loopback straps, so only the groups that need no wiring are
+mapped:
+
+.. list-table::
+	:header-rows: 1
+	:widths: 16 26 58
+
+	* - Group
+	  - Peripheral
+	  - Strap / notes
+	* - GPIO / IRQ
+	  - none
+	  - Not mapped. The Cora Z7 pin pair (EMIO 63 -> 62) is past the 58 PS GPIO
+	    pins, and the board has no GPIO loopback. Define ``GPIO_SEL_PS`` or
+	    ``GPIO_SEL_PL`` with a wired pair to enable them.
+	* - SPI
+	  - PS SPI
+	  - Init, modes, async, ISR and abort pass. The data-match checks fail
+	    unless MOSI is wired to MISO.
+	* - I2C
+	  - PS I2C0 / I2C1
+	  - Both controllers initialize. Transfers fail with ``-EIO`` unless the two
+	    buses are wired together.
+	* - UART
+	  - none
+	  - Not mapped. The UART Lite in the design has no TX -> RX loopback, and
+	    the blocking receive has no timeout. Define ``UART_ASYNC_SEL_PL_LITE``
+	    with a wired loopback to enable it.
+	* - Timer
+	  - none
+	  - The design has no TTC or AXI timer, so the group skips.
+
 How a test is skipped
 ---------------------
 

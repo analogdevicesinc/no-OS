@@ -20,6 +20,20 @@
 #include "capi_timer.h"
 #include "xinterrupt_wrap.h"
 
+#if defined(XPAR_XUARTPSV_NUM_INSTANCES)
+/*
+ * Versal (e.g. VPK180) configuration: the console is the PS UART, an Arm
+ * PL011 (XUartPsv). The other peripherals are picked from the BSP below.
+ */
+#define UART_IDENTIFIER		XPAR_XUARTPSV_0_BASEADDR
+
+#define UART_OPS		&capi_uart_xilinx_psv_ops
+#define UART_EXTRA_TYPE		struct capi_uart_xilinx_config
+#define UART_EXTRA_INIT		{ .use_irq = false }
+#define UART_BAUDRATE		115200U
+#define PLATFORM_NAME		"XILINX"
+
+#else
 /*
  * Cora Z7 configuration
  *
@@ -46,6 +60,8 @@
 #define UART_BAUDRATE		115200U
 #define PLATFORM_NAME		"XILINX"
 
+#endif /* XPAR_XUARTPSV_NUM_INSTANCES */
+
 /*
  * GPIO backend selection. Two loopback paths are supported:
  *
@@ -64,7 +80,11 @@
  * loopback pair for your board.
  */
 #if !defined(GPIO_SEL_PS) && !defined(GPIO_SEL_PL)
-#if defined(XPAR_XGPIOPS_NUM_INSTANCES) || defined(XPAR_XGPIOPS_0_BASEADDR)
+#if defined(XPAR_XUARTPSV_NUM_INSTANCES)
+/* Versal (VPK180): the pin pair below is Cora Z7 EMIO 63->62, past the 58 PS
+ * GPIO pins, and the board has no GPIO loopback wiring. Select no backend so
+ * the GPIO and IRQ suites compile out; define GPIO_SEL_* to opt back in. */
+#elif defined(XPAR_XGPIOPS_NUM_INSTANCES) || defined(XPAR_XGPIOPS_0_BASEADDR)
 #define GPIO_SEL_PS
 #elif defined(XPAR_XGPIO_NUM_INSTANCES) || defined(XPAR_XGPIO_1_BASEADDR)
 #define GPIO_SEL_PL
@@ -184,7 +204,15 @@
  */
 #if !defined(UART_ASYNC_SEL_PL_NS550) && !defined(UART_ASYNC_SEL_PL_LITE) && \
     !defined(UART_ASYNC_SEL_PS)
-#if defined(XPAR_XUARTNS550_NUM_INSTANCES) || defined(XPAR_XUARTNS550_0_BASEADDR)
+#if defined(XPAR_XUARTPSV_NUM_INSTANCES)
+/*
+ * Versal (VPK180): no async UART is auto-picked, so this group compiles out.
+ * The suite needs the core's TX looped back to its RX (a strap on Cora Z7);
+ * this board has none, and the blocking receive in UART.BASIC has no timeout,
+ * so it would wait forever for bytes that never arrive. Define
+ * UART_ASYNC_SEL_PL_LITE (or _PL_NS550) after wiring a loopback to opt back in.
+ */
+#elif defined(XPAR_XUARTNS550_NUM_INSTANCES) || defined(XPAR_XUARTNS550_0_BASEADDR)
 #define UART_ASYNC_SEL_PL_NS550
 #elif defined(XPAR_XUARTLITE_NUM_INSTANCES) || defined(XPAR_XUARTLITE_0_BASEADDR)
 #define UART_ASYNC_SEL_PL_LITE
@@ -445,6 +473,7 @@
 #define TIMER_SEL_TTC	1
 #define TIMER_SEL_AXI	2
 #define TIMER_SEL_SCU	3
+#define TIMER_SEL_NONE	4
 
 #ifndef TIMER_SELECT
 #if defined(XPAR_XTTCPS_NUM_INSTANCES)
@@ -453,6 +482,9 @@
 #define TIMER_SELECT	TIMER_SEL_AXI
 #elif defined(XPAR_XSCUTIMER_NUM_INSTANCES) || defined(XPAR_SCUTIMER_NUM_INSTANCES)
 #define TIMER_SELECT	TIMER_SEL_SCU
+#elif defined(XPAR_XUARTPSV_NUM_INSTANCES)
+/* Versal design without a TTC/AXI timer: build without the timer test. */
+#define TIMER_SELECT	TIMER_SEL_NONE
 #else
 #error "No supported Xilinx timer (TTC/AXI/SCU) in the BSP; set TIMER_SELECT"
 #endif
@@ -649,7 +681,7 @@
 #define TIMER_IRQ_PERIOD_US	10000U
 #define TIMER_IRQ_EXPECTED_COUNT 20U
 
-#else
+#elif TIMER_SELECT != TIMER_SEL_NONE
 #error "TIMER_SELECT must be TIMER_SEL_TTC, TIMER_SEL_AXI or TIMER_SEL_SCU"
 #endif /* TIMER_SELECT */
 
