@@ -483,6 +483,16 @@ extern const struct capi_uart_config uart_async_config;
 #define DMA_HAS_IRQ		1
 #endif /* DMA_HAS_IRQ */
 
+/*
+ *   DMA_HEAP_USED()  - bytes currently allocated from the heap, provided by
+ *                      platforms that can report it. Gates the DEINIT_OPEN
+ *                      leak check; without it the case still checks that a
+ *                      controller torn down with a channel open can be brought
+ *                      back up.
+ *   DMA_USER_HANDLE_INIT() - optional: a caller-owned handle initializer, to
+ *                      also cover the init_allocated == false teardown path.
+ */
+
 /**
  * @brief CAPI DMA configuration for the memory-to-memory tests.
  */

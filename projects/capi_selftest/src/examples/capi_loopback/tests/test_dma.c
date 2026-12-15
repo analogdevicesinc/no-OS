@@ -34,6 +34,8 @@
  *   ABORT     - abort after completion returns 0 and the channel still works.
  *   LIFECYCLE - deinit/re-init resets the singleton; a second init_chan on a
  *               live id reports -EBUSY and an out-of-range id reports -EINVAL.
+ *   DEINIT_OPEN - deinit with a channel still open releases it (heap use is
+ *               flat across cycles) and the controller can be brought back up.
  *   ASYNC     - IRQ-delivered completion via a registered callback (only on
  *               platforms whose backend has an IRQ completion path).
  *
@@ -684,6 +686,101 @@ static int dma_lifecycle(void)
 }
 
 /**
+ * @brief Tear the controller down with a channel still open.
+ *
+ * deinit() has to release every channel that is still open, and the channel
+ * array, whoever owns the handle. Each cycle opens the controller and a
+ * channel, then deinits without closing the channel first; the heap in use
+ * after the cycles must match the heap after a warm-up cycle, and the
+ * controller must still be usable afterwards. Run once with a handle the
+ * backend allocates and, where the platform provides one, once with a
+ * caller-owned handle.
+ */
+#define DMA_DEINIT_CYCLES	4U
+
+static int dma_deinit_open(void)
+{
+	struct capi_dma_handle *dma = NULL;
+	struct capi_dma_chan *chan = NULL;
+	struct capi_dma_chan *chan_dup = NULL;	/* unused; keeps CLEANUP uniform */
+	uint8_t *src = NULL;
+	uint8_t *dst = NULL;
+	int ret;
+
+	TEST_SECTION("DEINIT_OPEN");
+
+	DMA_PLATFORM_INIT();
+
+	for (uint32_t pass = 0U; pass < 2U; pass++) {
+#ifdef DMA_USER_HANDLE_INIT
+		bool user_handle = pass == 1U;
+#else
+		bool user_handle = false;
+
+		if (pass == 1U)
+			break;
+#endif
+		uint32_t heap_before = 0U;
+
+		/* The first cycle warms up one-time allocations. */
+		for (uint32_t cycle = 0U; cycle <= DMA_DEINIT_CYCLES; cycle++) {
+#ifdef DMA_HEAP_USED
+			if (cycle == 1U)
+				heap_before = DMA_HEAP_USED();
+#endif
+#ifdef DMA_USER_HANDLE_INIT
+			dma = user_handle ? DMA_USER_HANDLE_INIT() : NULL;
+#else
+			dma = NULL;
+#endif
+			ret = capi_dma_init(&dma, &dma_config);
+			TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "INIT");
+
+			ret = capi_dma_init_chan(dma, &chan, DMA_CHAN_ID);
+			TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "INIT_CHAN");
+
+			/* Channel deliberately left open. */
+			ret = capi_dma_deinit(dma);
+			TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "DEINIT");
+			dma = NULL;
+			chan = NULL;
+		}
+		(void)user_handle;
+
+#ifdef DMA_HEAP_USED
+		TEST_ASSERT_OR_CLEANUP(DMA_HEAP_USED() == heap_before,
+				       user_handle ? "NO_LEAK_USER_HANDLE" : "NO_LEAK");
+#endif
+	}
+
+	/* The controller must still come back up and move data. */
+	ret = capi_dma_init(&dma, &dma_config);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "REINIT");
+	ret = capi_dma_init_chan(dma, &chan, DMA_CHAN_ID);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "REINIT_CHAN");
+
+	src = (uint8_t *)capi_calloc(1, DMA_XFER_SIZE);
+	TEST_ASSERT_OR_CLEANUP(src != NULL, "ALLOC_SRC");
+	dst = (uint8_t *)capi_calloc(1, DMA_XFER_SIZE);
+	TEST_ASSERT_OR_CLEANUP(dst != NULL, "ALLOC_DST");
+	for (uint32_t i = 0U; i < DMA_XFER_SIZE; i++)
+		src[i] = (uint8_t)(i + 1U);
+
+	struct capi_dma_transfer xfer = dma_make_xfer(src, dst, DMA_XFER_SIZE);
+
+	ret = capi_dma_config_xfer(chan, &xfer);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "CONFIG_XFER");
+	ret = capi_dma_xfer_start(chan);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "XFER_START");
+	TEST_WAIT_UNTIL(capi_dma_chan_is_completed(chan), 1000000U, 100U);
+	TEST_ASSERT_OR_CLEANUP(capi_dma_chan_is_completed(chan), "XFER_COMPLETED");
+	TEST_ASSERT_EQ_OR_CLEANUP(memcmp(src, dst, DMA_XFER_SIZE), 0, "DATA_MATCH");
+
+	CLEANUP;
+	return 0;
+}
+
+/**
  * @brief Completion callback for the ASYNC case: counts invocations.
  * @param event - Completion event code from the backend (unused here).
  * @param ctx   - Points at the test's volatile int invocation counter.
@@ -766,6 +863,7 @@ static const struct test_case dma_subtests[] = {
 	{ "REUSE",     dma_reuse,     false },
 	{ "ABORT",     dma_abort,     false },
 	{ "LIFECYCLE", dma_lifecycle, false },
+	{ "DEINIT_OPEN", dma_deinit_open, false },
 	{ "ASYNC",     dma_async,     !DMA_HAS_IRQ },
 };
 
