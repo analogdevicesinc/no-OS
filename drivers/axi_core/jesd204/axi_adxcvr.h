@@ -89,6 +89,16 @@ struct adxcvr_init {
 	uint32_t ref_rate_khz;
 	/** Export no-OS output clock */
 	bool export_no_os_clk;
+	/** Hold the DFE adaptation loops while the lanes receive the CGS
+	 * pattern (8b10b, GTHE4 RX in DFE mode only). Requires util_adxcvr
+	 * with the channel DRP register 0x800.
+	 */
+	bool dfe_hold_during_cgs;
+	/** DFE loops held during CGS: bit 0 UT, 1 VP, 2 KH, 3 AGC, 4 LF,
+	 * 5 OS, 6 TAP2..15, 7 CFOK. 0 selects the default 0xf0
+	 * (LF, OS, TAPs, CFOK).
+	 */
+	uint8_t dfe_hold_loop_mask;
 };
 
 /**

@@ -199,6 +199,75 @@ static const struct xilinx_xcvr_drp_ops adxcvr_drp_ops = {
 	.write = adxcvr_drp_write,
 };
 
+/*
+ * Optional DFE adaptation hold during CGS (8b10b, GTHE4 RX only).
+ * util_adxcvr decodes the virtual channel DRP register 0x800:
+ *   [0]     auto: hold the selected loops while K28.5 (CGS) is received
+ *   [15:8]  loop mask
+ * Older cores ignore DRP address bit 11, so 0x800 aliases channel DRP
+ * 0x000. Bits [7:2] of the new register always read as zero, which is
+ * used to detect it before enabling the hold.
+ */
+#define ADXCVR_DRP_DFE_HOLD		0x800
+#define ADXCVR_DFE_HOLD_AUTO		NO_OS_BIT(0)
+#define ADXCVR_DFE_HOLD_PROBE		NO_OS_BIT(2)
+#define ADXCVR_DFE_HOLD_LOOPS(x)	(((x) & 0xff) << 8)
+#define ADXCVR_DFE_HOLD_LOOPS_DEFAULT	0xf0
+
+/**
+ * @brief Enable the DFE adaptation hold during CGS.
+ * @param xcvr - The device structure.
+ * @param loop_mask - DFE loops to hold, 0 for the default.
+ * @return Returns 0 in case of success or negative error code otherwise.
+ */
+static int adxcvr_dfe_hold_init(struct adxcvr *xcvr, uint8_t loop_mask)
+{
+	unsigned int port0 = ADXCVR_DRP_PORT_CHANNEL(0);
+	unsigned int v, r, val;
+	uint32_t i;
+	int ret;
+
+	if (xcvr->tx_enable || xcvr->lpm_enable ||
+	    xcvr->xlx_xcvr.encoding != ENC_8B10B ||
+	    xcvr->xlx_xcvr.type != XILINX_XCVR_TYPE_US_GTH4) {
+		pr_warning("%s: DFE hold only supported on GTHE4 RX, DFE mode, 8b10b\n",
+			   xcvr->name);
+		return 0;
+	}
+
+	ret = adxcvr_drp_read(xcvr, port0, ADXCVR_DRP_DFE_HOLD, &v);
+	if (ret)
+		return ret;
+	ret = adxcvr_drp_write(xcvr, port0, ADXCVR_DRP_DFE_HOLD,
+			       v | ADXCVR_DFE_HOLD_PROBE);
+	if (ret)
+		return ret;
+	ret = adxcvr_drp_read(xcvr, port0, ADXCVR_DRP_DFE_HOLD, &r);
+	if (ret)
+		return ret;
+	if (r & ADXCVR_DFE_HOLD_PROBE) {
+		adxcvr_drp_write(xcvr, port0, ADXCVR_DRP_DFE_HOLD, v);
+		pr_warning("%s: DFE hold not supported by this core, skipped\n",
+			   xcvr->name);
+		return 0;
+	}
+
+	if (!loop_mask)
+		loop_mask = ADXCVR_DFE_HOLD_LOOPS_DEFAULT;
+	val = ADXCVR_DFE_HOLD_AUTO | ADXCVR_DFE_HOLD_LOOPS(loop_mask);
+
+	for (i = 0; i < xcvr->num_lanes; i++) {
+		ret = adxcvr_drp_write(xcvr, ADXCVR_DRP_PORT_CHANNEL(i),
+				       ADXCVR_DRP_DFE_HOLD, val);
+		if (ret)
+			return ret;
+	}
+
+	pr_info("%s: DFE hold during CGS enabled (0x%04x)\n", xcvr->name, val);
+
+	return 0;
+}
+
 static unsigned long adxcvr_clk_recalc_rate(struct adxcvr *xcvr,
 		unsigned long parent_rate)
 {
@@ -624,6 +693,12 @@ int32_t adxcvr_init(struct adxcvr **ad_xcvr,
 							   ADXCVR_DRP_PORT_CHANNEL(i),
 							   xcvr->lpm_enable);
 		}
+	}
+
+	if (init->dfe_hold_during_cgs) {
+		ret = adxcvr_dfe_hold_init(xcvr, init->dfe_hold_loop_mask);
+		if (ret)
+			goto err;
 	}
 
 	if (xcvr->lane_rate_khz && xcvr->ref_rate_khz) {

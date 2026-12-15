@@ -253,25 +253,25 @@ const char *json_profile_active_use_case = "{ \n\
       { \n\
         \"serAmplitude\": 0, \n\
         \"serPreEmphasis\": 1, \n\
-        \"serPostEmphasis\": 3, \n\
+        \"serPostEmphasis\": 4, \n\
         \"serInvertLanePolarity\": 0 \n\
       }, \n\
       { \n\
         \"serAmplitude\": 0, \n\
         \"serPreEmphasis\": 1, \n\
-        \"serPostEmphasis\": 3, \n\
+        \"serPostEmphasis\": 4, \n\
         \"serInvertLanePolarity\": 0 \n\
       }, \n\
       { \n\
         \"serAmplitude\": 0, \n\
         \"serPreEmphasis\": 1, \n\
-        \"serPostEmphasis\": 3, \n\
+        \"serPostEmphasis\": 4, \n\
         \"serInvertLanePolarity\": 0 \n\
       }, \n\
       { \n\
         \"serAmplitude\": 0, \n\
         \"serPreEmphasis\": 1, \n\
-        \"serPostEmphasis\": 3, \n\
+        \"serPostEmphasis\": 4, \n\
         \"serInvertLanePolarity\": 0 \n\
       } \n\
     ], \n\

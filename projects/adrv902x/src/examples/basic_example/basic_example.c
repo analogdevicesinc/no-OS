@@ -305,7 +305,10 @@ int example_main(void)
 #else
 		.ref_rate_khz = ADRV9025_DEVICE_CLK_KHZ,
 #endif
-		.export_no_os_clk = true
+		.export_no_os_clk = true,
+#if defined(JESD204B_NP12_PROFILE)
+		.dfe_hold_during_cgs = true,
+#endif
 	};
 	struct adxcvr *rx_adxcvr;
 
@@ -332,7 +335,10 @@ int example_main(void)
 #else
 		.ref_rate_khz = ADRV9025_DEVICE_CLK_KHZ,
 #endif
-		.export_no_os_clk = true
+		.export_no_os_clk = true,
+#if defined(JESD204B_NP12_PROFILE)
+		.dfe_hold_during_cgs = true,
+#endif
 	};
 	struct adxcvr *orx_adxcvr;
 #endif
