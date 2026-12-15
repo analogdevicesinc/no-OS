@@ -20,6 +20,23 @@ struct stm32_gpio_init_param adin1110_reset_gpio_extra_ip = {
 	.speed = GPIO_SPEED_FREQ_VERY_HIGH,
 };
 
+static struct stm32_capi_gpio_port_config adin1110_reset_port_extra = {
+	.speed = GPIO_SPEED_FREQ_VERY_HIGH,
+	.pull = GPIO_PULLUP,
+};
+
+static const struct capi_gpio_port_config adin1110_reset_port_cfg = {
+	.ops = &stm32_capi_gpio_ops,
+	.identifier = RST_GPIO_PORT,
+	.extra = &adin1110_reset_port_extra,
+};
+
+/* port_handle is filled in by adin1110_spi_init() */
+struct capi_gpio_pin adin1110_reset_gpio = {
+	.number = RST_GPIO_NUM,
+	.flags = STM32_GPIO_OPEN_DRAIN,
+};
+
 /* SPI2 RX on DMA1 channel 1, TX on DMA1 channel 2, routed through DMAMUX1 */
 static DMA_HandleTypeDef adin1110_spi_rx_hdma = {
 	.Instance = DMA1_Channel1,
@@ -105,7 +122,8 @@ int adin1110_spi_init(struct adin1110_init_param *param)
 	adin1110_capi_spi_dev.controller = spi_ctrl;
 	param->comm_desc = &adin1110_capi_spi_dev;
 
-	return 0;
+	return capi_gpio_port_init(&adin1110_reset_gpio.port_handle,
+				   &adin1110_reset_port_cfg);
 }
 
 void DMA1_Channel1_IRQHandler(void)
@@ -165,6 +183,15 @@ int adin1110_int_init(struct adin1110_desc *desc)
 		return ret;
 
 	return no_os_irq_enable(irq, ADIN1110_INT_PIN);
+}
+
+/* nINT is active low; read the pin level, since a falling edge is missed if it never rose */
+bool adin1110_int_asserted(void)
+{
+	GPIO_TypeDef *port = (GPIO_TypeDef *)(GPIOA_BASE + ADIN1110_INT_PORT *
+					      (GPIOB_BASE - GPIOA_BASE));
+
+	return HAL_GPIO_ReadPin(port, NO_OS_BIT(ADIN1110_INT_PIN)) == GPIO_PIN_RESET;
 }
 
 /*
