@@ -4308,40 +4308,237 @@ int64_t adin1110_ts_subtract(struct adin1110_mac_ts_timespec *ts_val_a,
 }
 
 /**
- * @brief Get the PHY out of software reset.
+ * @brief Read the device identification from PHY 1 and the MAC.
+ * @param desc - the device descriptor
+ * @param dev_id - the identification
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_get_device_id(struct adin1110_desc *desc,
+			   struct adin_device_id *dev_id)
+{
+	uint32_t phy = ADIN1110_MDIO_PHY_ID(0);
+	uint16_t phy_id_upper_word;
+	uint16_t val;
+	int ret;
+
+	if (!desc || !dev_id)
+		return -EINVAL;
+
+	ret = adin1110_mdio_read_c45(desc, phy, 0x1E, ADIN1110_MMD1_DEV_ID1_REG,
+				     &phy_id_upper_word);
+	if (ret)
+		return ret;
+
+	ret = adin1110_mdio_read_c45(desc, phy, 0x1E, ADIN1110_MMD1_DEV_ID2_REG,
+				     &val);
+	if (ret)
+		return ret;
+	dev_id->phy_id = no_os_field_prep(NO_OS_GENMASK(31, 16),
+					 phy_id_upper_word) |
+			 no_os_field_prep(NO_OS_GENMASK(15, 0), val);
+
+	dev_id->oui = no_os_field_get(ADIN1110_PHY_ID_OUI_MASK, dev_id->phy_id);
+	dev_id->model_num = no_os_field_get(ADIN1110_PHY_ID_MODEL_MASK,
+					    dev_id->phy_id);
+	dev_id->rev_num = no_os_field_get(ADIN1110_PHY_ID_REV_MASK, dev_id->phy_id);
+
+	ret = adin1110_mdio_read_c45(desc, phy, 0x1E, ADIN1110_MGMT_PRT_PKG_REG,
+				     &val);
+	if (ret)
+		return ret;
+	dev_id->pkg_type = val;
+
+	ret = adin1110_mdio_read_c45(desc, phy, 0x1E, ADIN1110_DIG_REV_REG, &val);
+	if (ret)
+		return ret;
+	dev_id->dig_rev_num = val & 0xFF;
+
+	return adin1110_reg_read(desc, ADIN1110_IDVER_REG, &dev_id->mac_id);
+}
+
+/**
+ * @brief Store an application pointer in the descriptor.
+ * @param desc - the device descriptor
+ * @param context - the pointer, NULL to clear it
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_set_user_context(struct adin1110_desc *desc, void *context)
+{
+	if (!desc)
+		return -EINVAL;
+
+	if (desc->chip_type != ADIN1110)
+		return -ENOTSUP;
+
+	desc->user_context = context;
+
+	return 0;
+}
+
+/**
+ * @brief Get the pointer stored by adin1110_set_user_context().
+ * @param desc - the device descriptor
+ * @return the pointer, NULL if none was set
+ */
+void *adin1110_get_user_context(struct adin1110_desc *desc)
+{
+	return desc ? desc->user_context : NULL;
+}
+
+/**
+ * @brief Request the datapath service on the next adin1110_poll().
+ * @param desc - the device descriptor
+ * @return 0 in case of success, -EINVAL if desc is NULL
+ */
+int adin1110_service_request(struct adin1110_desc *desc)
+{
+	if (!desc)
+		return -EINVAL;
+
+	desc->service_pending = true;
+	return 0;
+}
+
+/**
+ * @brief Run the datapath service if one was requested. Requests made while the
+ *        service runs, or during a transfer, are kept pending.
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_service_run(struct adin1110_desc *desc)
+{
+	int ret;
+
+	if (!desc)
+		return -EINVAL;
+	if (desc->service_active || desc->ongoing_transfer) {
+		desc->service_pending = true;
+		return 0;
+	}
+	if (!desc->service_pending)
+		return 0;
+
+	desc->service_active = true;
+	desc->service_pending = false;
+	ret = adin1110_poll(desc);
+	if (ret)
+		desc->service_pending = true;
+	desc->service_active = false;
+
+	return ret;
+}
+
+/**
+ * @brief Check whether a datapath service request is pending.
+ * @param desc - the device descriptor
+ * @return true if a service request is pending, false otherwise
+ */
+bool adin1110_service_pending(struct adin1110_desc *desc)
+{
+	return desc && desc->service_pending;
+}
+
+/**
+ * @brief Get the last datapath SPI error kept since the previous call. Covers
+ *        errors hit in interrupt context, which no caller got back.
+ * @param desc - the device descriptor
+ * @return the error code, 0 if none was kept
+ */
+int adin1110_get_datapath_error(struct adin1110_desc *desc)
+{
+	uint32_t cnt;
+
+	if (!desc)
+		return -EINVAL;
+
+	cnt = desc->datapath_err_cnt;
+	if (cnt == desc->datapath_err_seen)
+		return 0;
+
+	desc->datapath_err_seen = cnt;
+	return desc->datapath_err;
+}
+
+/**
+ * @brief Set the callbacks used to schedule the datapath service. Both request
+ *        and cancel must be set, or pass NULL to clear them.
+ * @param desc - the device descriptor
+ * @param scheduler - the request and cancel callbacks, NULL to clear
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_set_service_scheduler(struct adin1110_desc *desc,
+		const struct adin1110_service_scheduler *scheduler)
+{
+	if (!desc)
+		return -EINVAL;
+
+	if (!scheduler) {
+		desc->service_scheduler = (struct adin1110_service_scheduler) {0};
+		return 0;
+	}
+	if (!scheduler->request || !scheduler->cancel)
+		return -EINVAL;
+
+	desc->service_scheduler = *scheduler;
+	return 0;
+}
+
+/**
+ * @brief MDIO read for the PHY driver. reg_addr carries the MMD in bits 20:16.
+ * @param ctx - the device descriptor
+ * @param hw_addr - the PHY address
+ * @param reg_addr - the MMD and register address
+ * @param data - the value read
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin1110_phy_mdio_read(void *ctx, uint8_t hw_addr, uint32_t reg_addr,
+				  uint16_t *data)
+{
+	return adin1110_mdio_read_c45(ctx, hw_addr, reg_addr >> 16,
+				      reg_addr & 0xFFFF, data);
+}
+
+/**
+ * @brief MDIO write for the PHY driver. reg_addr carries the MMD in bits 20:16.
+ * @param ctx - the device descriptor
+ * @param hw_addr - the PHY address
+ * @param reg_addr - the MMD and register address
+ * @param data - the value to write
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin1110_phy_mdio_write(void *ctx, uint8_t hw_addr, uint32_t reg_addr,
+				   uint16_t data)
+{
+	return adin1110_mdio_write_c45(ctx, hw_addr, reg_addr >> 16,
+				       reg_addr & 0xFFFF, data);
+}
+
+/**
+ * @brief Initialize the PHY driver of each port and start auto-negotiation.
  * @param desc - the device descriptor
  * @return 0 in case of success, negative error code otherwise
  */
 static int adin1110_setup_phy(struct adin1110_desc *desc)
 {
-	uint16_t reg_val;
-	uint32_t ports;
-	uint32_t sw_pd;
-	size_t i;
+	struct adin1110_phy_init_param param = {
+		.read_fn = adin1110_phy_mdio_read,
+		.write_fn = adin1110_phy_mdio_write,
+		.adin_device = desc,
+		.enable_irq = false,
+	};
+	uint32_t port;
 	int ret;
 
-	ports = driver_data[desc->chip_type].num_ports;
-
-	for (i = 0; i < ports; i++) {
-		ret = adin1110_mdio_read_c45(desc, ADIN1110_MDIO_PHY_ID(i),
-					     0x1E, ADIN1110_CRSM_SFT_PD_CNTRL_REG, &reg_val);
+	for (port = 0; port < driver_data[desc->chip_type].num_ports; port++) {
+		param.phy_addr = ADIN1110_MDIO_PHY_ID(port);
+		ret = adin1110_phy_init(&desc->phy_desc[port], &param);
 		if (ret)
 			return ret;
 
-		/* Get the PHY out of software power down to start the autonegotiation process*/
-		sw_pd = no_os_field_get(ADIN1110_CRSM_SFT_PD_MASK, reg_val);
-		if (sw_pd) {
-			while (reg_val & ADIN1110_CRSM_SFT_PD_MASK) {
-				ret = adin1110_mdio_write_c45(desc, ADIN1110_MDIO_PHY_ID(i),
-							      0x1E, ADIN1110_CRSM_SFT_PD_CNTRL_REG, 0x0);
-				if (ret)
-					return ret;
-				ret = adin1110_mdio_read_c45(desc, ADIN1110_MDIO_PHY_ID(i),
-							     0x1E, ADIN1110_CRSM_SFT_PD_CNTRL_REG, &reg_val);
-				if (ret)
-					return ret;
-			}
-		}
+		/* adin1110_phy_init() leaves the PHY in software power-down */
+		ret = adin1110_phy_exit_software_powerdown(desc->phy_desc[port]);
+		if (ret)
+			return ret;
 	}
 
 	return 0;
@@ -4357,10 +4554,18 @@ static int adin1110_setup_mac(struct adin1110_desc *desc)
 	int ret;
 	uint32_t reg_val;
 
+	/* CONFIG2 resets with CRC_APPEND 0: the MAC appends the TX FCS unless the host does */
 	ret = adin1110_reg_update(desc, ADIN1110_CONFIG2_REG, ADIN1110_CRC_APPEND,
-				  ADIN1110_CRC_APPEND);
+				  desc->sw_fcs ? 0 : ADIN1110_CRC_APPEND);
 	if (ret)
 		return ret;
+
+	if (!desc->oa_tc6_spi) {
+		ret = adin1110_reg_update(desc, ADIN1110_CONFIG1_REG, ADIN1110_TXFCSVE,
+					  desc->sw_fcs ? ADIN1110_TXFCSVE : 0);
+		if (ret)
+			return ret;
+	}
 
 	/*
 	 * TX_RDY and RX_RDY are level bits: in OA mode credits come from the
@@ -4374,10 +4579,24 @@ static int adin1110_setup_mac(struct adin1110_desc *desc)
 		if (ret)
 			return ret;
 	} else {
+		/*
+		 * MAC errors, reset complete and the PHY interrupts are reported.
+		 * TX_RDY (TX frame done) re-runs a TX that found no TX_SPACE.
+		 */
+		desc->std_spi.imask0 = ~(ADIN1110_STATUS0_ERR_MASK |
+					 ADIN1110_STATUS0_PHYINT);
+		ret = adin1110_reg_write(desc, ADIN1110_IMASK0_REG,
+					 desc->std_spi.imask0);
+		if (ret)
+			return ret;
+
 		reg_val = ADIN1110_TX_RDY_IRQ | ADIN1110_RX_RDY_IRQ |
-			  ADIN1110_SPI_ERR_IRQ;
+			  ADIN1110_SPI_ERR_IRQ | ADIN1110_RX_IFG_ERR |
+			  ADIN1110_RX_ECC_ERR | ADIN1110_TX_ECC_ERR;
 		if (desc->chip_type == ADIN2111)
-			reg_val |= ADIN2111_RX_RDY_IRQ;
+			reg_val |= ADIN2111_RX_RDY_IRQ | ADIN2111_P2_PHYINT |
+				   ADIN2111_P2_RX_IFG_ERR | ADIN2111_P2_TXFCSE;
+		desc->std_spi.imask1 = ~reg_val;
 	}
 
 	ret = adin1110_reg_write(desc, ADIN1110_IMASK1_REG, ~reg_val);
@@ -4402,18 +4621,23 @@ int adin1110_init(struct adin1110_desc **desc,
 	struct adin1110_desc *descriptor;
 	int ret;
 
-	descriptor = no_os_calloc(1, sizeof(*descriptor));
+	descriptor = capi_calloc(1, param->oa_tc6_spi ? sizeof(*descriptor) :
+				 sizeof(struct adin1110_std_spi_device));
 	if (!descriptor)
 		return -ENOMEM;
 
-	ret = no_os_gpio_get_optional(&descriptor->reset_gpio, &param->reset_param);
-	if (ret)
-		goto free_desc;
+	descriptor->reset_gpio = param->reset_gpio;
+	descriptor->int_gpio = param->int_gpio;
 
 	if (descriptor->reset_gpio) {
-		ret = no_os_gpio_direction_output(descriptor->reset_gpio, NO_OS_GPIO_LOW);
+		ret = capi_gpio_pin_set_direction(descriptor->reset_gpio,
+						  CAPI_GPIO_OUTPUT);
 		if (ret)
-			goto free_rst_gpio;
+			goto free_desc;
+
+		ret = capi_gpio_pin_set_value(descriptor->reset_gpio, CAPI_GPIO_LOW);
+		if (ret)
+			goto free_desc;
 
 		/*
 		 * Minimum required time for the reset GPIO to be in the low state
@@ -4421,55 +4645,47 @@ int adin1110_init(struct adin1110_desc **desc,
 		 */
 		no_os_mdelay(10);
 
-		ret = no_os_gpio_set_value(descriptor->reset_gpio, NO_OS_GPIO_HIGH);
+		ret = capi_gpio_pin_set_value(descriptor->reset_gpio, CAPI_GPIO_HIGH);
 		if (ret)
-			goto free_rst_gpio;
+			goto free_desc;
 
 		/* Wait for the MAC and PHY digital interface to intialize after reset */
 		no_os_mdelay(90);
 	}
 
-	if (param->comm_desc) {
-		descriptor->comm_desc = param->comm_desc;
-	} else if (param->oa_tc6_spi) {
-		ret = -EINVAL;
-		goto free_rst_gpio;
-	} else {
-		ret = no_os_spi_init(&descriptor->no_os_comm_desc,
-				     &param->comm_param);
+	descriptor->comm_desc = param->comm_desc;
+
+	no_os_crc8_populate_msb(_crc_table, ADIN1110_CRC_POLYNOMIAL);
+	memcpy(descriptor->mac_address, param->mac_address, ADIN1110_ETH_ALEN);
+	descriptor->chip_type = param->chip_type;
+	descriptor->append_crc = param->append_crc;
+	descriptor->oa_tc6_spi = param->oa_tc6_spi;
+
+	/* oa_tc6_init() soft resets the MAC-PHY over OA SPI */
+	if (!descriptor->reset_gpio && !descriptor->oa_tc6_spi) {
+		ret = adin1110_sw_reset(descriptor);
 		if (ret)
 			goto free_rst_gpio;
 	}
 
-	no_os_crc8_populate_msb(_crc_table, ADIN1110_CRC_POLYNOMIAL);
-	strncpy((char *)descriptor->mac_address, (char *)param->mac_address,
-		ADIN1110_MAC_LEN);
-
-	memcpy(descriptor->mac_address, param->mac_address, ADIN1110_ETH_ALEN);
-	descriptor->chip_type = param->chip_type;
-	descriptor->append_crc = param->append_crc;
-
-	if (!descriptor->reset_gpio) {
-		ret = adin1110_sw_reset(descriptor);
-		if (ret)
-			goto free_spi;
-
-		/* Wait for the MAC and PHY digital interface to intialize */
-		no_os_mdelay(90);
-	}
-
-	descriptor->oa_tc6_spi = param->oa_tc6_spi;
 	descriptor->oa_tc6_async = param->oa_tc6_async;
+	descriptor->std_spi_async = param->std_spi_async;
+	descriptor->sw_fcs = param->sw_fcs;
+	/* OA SPI processes frames as they come, whatever their RX FIFO */
+	descriptor->rx_hi_prio = param->rx_hi_prio && !param->oa_tc6_spi &&
+				 param->std_spi_async;
 
 	if (descriptor->oa_tc6_spi) {
 #if defined(CONFIG_OA_TC6)
-		descriptor->oa_desc = no_os_calloc(1, sizeof(*descriptor->oa_desc));
-		descriptor->oa_tx_pool = no_os_calloc(ADIN1110_OA_TX_BUFF_NUM,
+		descriptor->oa_desc = capi_calloc(1, sizeof(*descriptor->oa_desc));
+		descriptor->oa_tx_pool = capi_calloc(ADIN1110_OA_TX_BUFF_NUM,
 						      sizeof(*descriptor->oa_tx_pool));
-		descriptor->oa_rx_pool = no_os_calloc(ADIN1110_OA_RX_BUFF_NUM,
+		descriptor->oa_rx_pool = capi_calloc(ADIN1110_OA_RX_BUFF_NUM,
 						      sizeof(*descriptor->oa_rx_pool));
+		descriptor->oa_tx_report = capi_calloc(1,
+							sizeof(*descriptor->oa_tx_report));
 		if (!descriptor->oa_desc || !descriptor->oa_tx_pool ||
-		    !descriptor->oa_rx_pool) {
+		    !descriptor->oa_rx_pool || !descriptor->oa_tx_report) {
 			ret = -ENOMEM;
 			goto free_oa_mem;
 		}
@@ -4480,20 +4696,95 @@ int adin1110_init(struct adin1110_desc **desc,
 		oa_param.tx_pool_size = ADIN1110_OA_TX_BUFF_NUM;
 		oa_param.rx_pool = descriptor->oa_rx_pool;
 		oa_param.rx_pool_size = ADIN1110_OA_RX_BUFF_NUM;
+		oa_param.sw_fcs = param->sw_fcs;
+		ret = adin1110_queue_init(&descriptor->oa_tx_q, descriptor->oa_tx_buf,
+					  sizeof(descriptor->oa_tx_buf[0]),
+					  ADIN1110_OA_TX_BUFF_NUM);
+		if (ret)
+			goto free_oa_mem;
+
 		ret = oa_tc6_init(descriptor->oa_desc, &oa_param);
 		if (ret)
 			goto free_oa_mem;
+
+		oa_tc6_register_callback(descriptor->oa_desc, adin1110_oa_event_cb,
+					 descriptor);
 #else
 		ret = -ENOTSUP;
-		goto free_spi;
+		goto free_rst_gpio;
 #endif
 	} else {
-		descriptor->data = no_os_calloc(ADIN1110_BUFF_LEN,
+		struct adin1110_std_spi *std_spi_desc = &descriptor->std_spi;
+		struct adin1110_std_spi_device *std_spi_dev =
+			(struct adin1110_std_spi_device *)descriptor;
+		uint32_t port;
+
+		ret = adin1110_queue_init(&std_spi_desc->tx_pending_q,
+					  std_spi_dev->tx_pending_entries,
+					  sizeof(std_spi_dev->tx_pending_entries[0]),
+					  ADIN1110_TX_QUEUE_LEN);
+		if (!ret)
+			ret = adin1110_queue_init(&std_spi_desc->rx_empty_q,
+						  std_spi_dev->rx_empty_entries,
+						  sizeof(std_spi_dev->rx_empty_entries[0]),
+						  ADIN1110_RX_QUEUE_LEN);
+		if (!ret)
+			ret = adin1110_queue_init(&std_spi_desc->rx_hp_empty_q,
+						  std_spi_dev->rx_hp_empty_entries,
+						  sizeof(std_spi_dev->rx_hp_empty_entries[0]),
+						  ADIN1110_RX_HP_QUEUE_LEN);
+		if (!ret)
+			ret = adin1110_queue_init(&std_spi_desc->tx_available_q,
+						  std_spi_dev->tx_available_entries,
+						  sizeof(std_spi_dev->tx_available_entries[0]),
+						  ADIN1110_TX_QUEUE_LEN);
+		for (port = 0; port < ADIN2111_PORTS && !ret; port++) {
+			ret = adin1110_queue_init(&std_spi_desc->rx_received_q[port],
+						  std_spi_dev->rx_received_entries[port],
+						  sizeof(std_spi_dev->rx_received_entries[port][0]),
+						  ADIN1110_RX_QUEUE_LEN);
+			if (!ret)
+				ret = adin1110_queue_init(&std_spi_desc->rx_hp_received_q[port],
+							  std_spi_dev->rx_hp_received_entries[port],
+							  sizeof(std_spi_dev->rx_hp_received_entries[port][0]),
+							  ADIN1110_RX_HP_QUEUE_LEN);
+		}
+		if (ret)
+			goto free_rst_gpio;
+
+		descriptor->data = capi_calloc(ADIN1110_BUFF_LEN,
 						sizeof(*descriptor->data));
 		if (!descriptor->data) {
 			ret = -ENOMEM;
-			goto free_spi;
+			goto free_rst_gpio;
 		}
+
+		if (descriptor->std_spi_async) {
+			ret = adin1110_tx_frames_init(descriptor);
+			if (ret)
+				goto free_oa;
+
+			ret = adin1110_rx_frames_init(descriptor);
+			if (ret)
+				goto free_oa;
+		}
+
+		adin1110_std_spi_init(descriptor);
+	}
+
+	{
+		struct adin1110_mac_init_param mac_param = {
+			.device_type = descriptor->chip_type == ADIN2111 ?
+				ADIN2111_DEV : ADIN1110_DEV,
+			.comm_desc = descriptor->comm_desc,
+			.oa_desc = descriptor->oa_desc,
+			.is_oa_spi_enabled = descriptor->oa_tc6_spi,
+			.append_crc = descriptor->append_crc,
+		};
+
+		ret = adin1110_mac_init(&descriptor->mac_desc, &mac_param);
+		if (ret)
+			goto free_oa;
 	}
 
 	ret = adin1110_setup_mac(descriptor);
@@ -4501,6 +4792,12 @@ int adin1110_init(struct adin1110_desc **desc,
 		goto free_oa;
 
 	ret = adin1110_setup_phy(descriptor);
+	if (ret)
+		goto free_oa;
+
+	descriptor->ts_timer_pin = param->ts_timer_pin;
+	descriptor->ts_capt_pin = param->ts_capt_pin;
+	ret = adin2111_setup_ts_pins(descriptor);
 	if (ret)
 		goto free_oa;
 
@@ -4513,22 +4810,26 @@ int adin1110_init(struct adin1110_desc **desc,
 	return 0;
 
 free_oa:
-	no_os_free(descriptor->data);
+	capi_free(descriptor->rx_frames);
+	capi_free(descriptor->tx_frames);
+	capi_free(descriptor->data);
 #if defined(CONFIG_OA_TC6)
 	if (descriptor->oa_tc6_spi)
 		oa_tc6_remove(descriptor->oa_desc);
 free_oa_mem:
-	no_os_free(descriptor->oa_rx_pool);
-	no_os_free(descriptor->oa_tx_pool);
-	no_os_free(descriptor->oa_desc);
+	capi_free(descriptor->oa_rx_pool);
+	capi_free(descriptor->oa_tx_pool);
+	capi_free(descriptor->oa_tx_report);
+	capi_free(descriptor->oa_desc);
 #endif
-free_spi:
-	if (descriptor->no_os_comm_desc)
-		no_os_spi_remove(descriptor->no_os_comm_desc);
 free_rst_gpio:
-	no_os_gpio_remove(descriptor->reset_gpio);
 free_desc:
-	no_os_free(descriptor);
+	for (uint32_t port = 0; port < ADIN2111_PORTS; port++)
+		if (descriptor->phy_desc[port])
+			adin1110_phy_remove(descriptor->phy_desc[port]);
+	if (descriptor->mac_desc)
+		adin1110_mac_remove(descriptor->mac_desc);
+	capi_free(descriptor);
 
 	return ret;
 }
@@ -4540,32 +4841,32 @@ free_desc:
  */
 int adin1110_remove(struct adin1110_desc *desc)
 {
-	int ret;
-
 	if (!desc)
 		return -EINVAL;
 
-	if (desc->no_os_comm_desc) {
-		ret = no_os_spi_remove(desc->no_os_comm_desc);
-		if (ret)
-			return ret;
-	}
-
-	if (desc->reset_gpio) {
-		ret = no_os_gpio_remove(desc->reset_gpio);
-		if (ret)
-			return ret;
-	}
-
-	no_os_free(desc->data);
+	capi_free(desc->data);
 #if defined(CONFIG_OA_TC6)
 	if (desc->oa_tc6_spi)
 		oa_tc6_remove(desc->oa_desc);
-	no_os_free(desc->oa_rx_pool);
-	no_os_free(desc->oa_tx_pool);
-	no_os_free(desc->oa_desc);
+	capi_free(desc->oa_desc);
 #endif
-	no_os_free(desc);
+	if (!desc->oa_tc6_spi && desc->std_spi.dma) {
+		if (desc->std_spi.xfer != ADIN1110_STD_SPI_XFER_NONE &&
+		    !desc->std_spi.xfer_done)
+			capi_spi_abort_async(desc->comm_desc);
+		capi_spi_register_callback(desc->comm_desc->controller, NULL, NULL);
+	}
+	capi_free(desc->rx_frames);
+	capi_free(desc->tx_frames);
+	capi_free(desc->oa_rx_pool);
+	capi_free(desc->oa_tx_report);
+	capi_free(desc->oa_tx_pool);
+	for (uint32_t port = 0; port < ADIN2111_PORTS; port++)
+		if (desc->phy_desc[port])
+			adin1110_phy_remove(desc->phy_desc[port]);
+	if (desc->mac_desc)
+		adin1110_mac_remove(desc->mac_desc);
+	capi_free(desc);
 
 	return 0;
 }

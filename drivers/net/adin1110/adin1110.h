@@ -870,6 +870,31 @@ int adin1110_ts_convert(uint32_t, uint32_t, enum adin1110_mac_ts_format,
 int64_t adin1110_ts_subtract(struct adin1110_mac_ts_timespec *,
 		struct adin1110_mac_ts_timespec *);
 
+/* Read the device identification from PHY 1 and the MAC. */
+int adin1110_get_device_id(struct adin1110_desc *, struct adin_device_id *);
+
+/* Copy the optional scheduling hooks; NULL clears them. */
+int adin1110_set_service_scheduler(struct adin1110_desc *,
+		const struct adin1110_service_scheduler *);
+
+/* Latch a service request without SPI access. */
+int adin1110_service_request(struct adin1110_desc *);
+
+/* Consume pending work with at most one datapath poll. */
+int adin1110_service_run(struct adin1110_desc *);
+
+/* Check whether service work is pending. Does not acknowledge requests. */
+bool adin1110_service_pending(struct adin1110_desc *);
+
+/* Get the last datapath SPI error since the previous call, 0 if none. */
+int adin1110_get_datapath_error(struct adin1110_desc *);
+
+/* Store an application pointer in the descriptor. */
+int adin1110_set_user_context(struct adin1110_desc *, void *);
+
+/* Get the application pointer stored by adin1110_set_user_context(). */
+void *adin1110_get_user_context(struct adin1110_desc *);
+
 /*
  * Set a MAC filter. The frames with destination MAC addresses matching this will be
  * forwarded to the host.
