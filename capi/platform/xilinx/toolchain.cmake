@@ -39,6 +39,14 @@ endif()
 set(HARDWARE "${HARDWARE}" CACHE FILEPATH "Path to the board .xsa")
 list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES HARDWARE XILINX_ARCH)
 
+# Optional: which processor to target in a multi-core XSA (e.g. the Versal RPU
+# Cortex-R5 vs the APU Cortex-A72). Empty = first processor in the XSA. Passed
+# to get_arch as a cell-name substring filter, as in
+# drivers/platform/xilinx/toolchain.cmake.
+set(XILINX_CPU "" CACHE STRING
+    "Processor cell to target in the XSA, e.g. cortexr5 (empty = first/APU)")
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES XILINX_CPU)
+
 if(NOT DEFINED HARDWARE OR "${HARDWARE}" STREQUAL "")
     message(FATAL_ERROR
         "HARDWARE is not set. Point it at the board .xsa file "
@@ -84,6 +92,7 @@ if(NOT DEFINED XILINX_ARCH)
         execute_process(
             COMMAND ${VITIS_EXECUTABLE} -s "${_util_dir}/util.py"
                     get_arch "${_arch_work}" "${_arch_work}" "${_xsa_file}"
+                    "" "${XILINX_CPU}"
             RESULT_VARIABLE _arch_rc
             ERROR_VARIABLE _arch_err
             OUTPUT_QUIET)
@@ -120,6 +129,12 @@ elseif(XILINX_ARCH MATCHES "cortexa53")
     set(_xl_prefix aarch64-none-elf)
     file(GLOB _xl_bin "${XILINX_VITIS}/gnu/aarch64/lin/aarch64-none/bin")
     set(_xl_cpu_flags "")
+elseif(XILINX_ARCH MATCHES "cortexa72")
+    # Versal (e.g. VPK180): Cortex-A72 APU, aarch64; same toolchain as the
+    # ZynqMP Cortex-A53, with A72 tuning.
+    set(_xl_prefix aarch64-none-elf)
+    file(GLOB _xl_bin "${XILINX_VITIS}/gnu/aarch64/lin/aarch64-none/bin")
+    set(_xl_cpu_flags "-mcpu=cortex-a72")
 elseif(XILINX_ARCH MATCHES "cortexr5")
     set(_xl_prefix armr5-none-eabi)
     file(GLOB _xl_bin "${XILINX_VITIS}/gnu/armr5/lin/gcc-arm-none-eabi/bin")
