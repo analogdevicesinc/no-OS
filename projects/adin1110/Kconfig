@@ -7,6 +7,15 @@ choice ADIN1110_EXAMPLE
 config ADIN1110_FRAME_RX_TX_EXAMPLE
 	bool "Frame RX/TX example"
 
+config ADIN1110_FRAME_GEN_CHK_EXAMPLE
+	bool "ADIN1110/ADIN2111 PHY frame generator/checker example"
+	depends on NET && ADIN1110
+	help
+	  This example configures the ADIN1110 to generate a defined number
+	  of Ethernet frames, loop them back internally, and verify their
+	  integrity using the frame checker. At the end of execution,
+	  error statistics and frame counts are reported via the debug interface.
+
 config ADIN1110_OA_TC6_PERF_EXAMPLE
 	bool "ADIN1110 OA TC6 full duplex performance example"
 	depends on NET && ADIN1110

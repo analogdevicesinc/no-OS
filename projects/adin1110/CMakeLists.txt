@@ -17,6 +17,13 @@ if(CONFIG_ADIN1110_FRAME_RX_TX_EXAMPLE)
     )
 endif()
 
+# Frame GEN CHK example
+if(CONFIG_ADIN1110_FRAME_GEN_CHK_EXAMPLE)
+    target_sources(adin1110 PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/frame_gen_chk/frame_gen_chk_example.c
+    )
+endif()
+
 # ADIN1110 OA TC6 full duplex performance example
 if(CONFIG_ADIN1110_OA_TC6_PERF_EXAMPLE)
     target_sources(adin1110 PRIVATE
