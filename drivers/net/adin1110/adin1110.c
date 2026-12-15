@@ -3482,6 +3482,24 @@ out:
 }
 
 /**
+ * @brief Forget a CONFIG0.SYNC that a reset just cleared, so the configuration
+ *        calls are accepted again until adin1110_sync_config() runs.
+ * @param desc - the device descriptor
+ */
+static void adin1110_config_unsync(struct adin1110_desc *desc)
+{
+	desc->config_sync = false;
+	if (desc->mac_desc)
+		desc->mac_desc->config_sync = false;
+	/* The reset cleared CONFIG0.FTSE as well: no more RX time stamps */
+	desc->std_spi.ts_expect = false;
+#if defined(CONFIG_OA_TC6)
+	if (desc->oa_tc6_spi && desc->oa_desc)
+		desc->oa_desc->rx_ts_len = 0;
+#endif
+}
+
+/**
  * @brief Reset the MAC device.
  * @param desc - the device descriptor
  * @return 0 in case of success, negative error code otherwise
@@ -3491,34 +3509,48 @@ int adin1110_mac_reset(struct adin1110_desc *desc)
 	uint32_t val;
 	int ret;
 
-	ret = adin1110_reg_write(desc, ADIN1110_SOFT_RST_REG, ADIN1110_SWRESET_KEY1);
+	ret = adin1110_access_begin(desc);
 	if (ret)
 		return ret;
+
+	ret = adin1110_reg_write(desc, ADIN1110_SOFT_RST_REG, ADIN1110_SWRESET_KEY1);
+	if (ret)
+		goto out;
 
 	ret = adin1110_reg_write(desc, ADIN1110_SOFT_RST_REG, ADIN1110_SWRESET_KEY2);
 	if (ret)
-		return ret;
+		goto out;
 
 	ret = adin1110_reg_write(desc, ADIN1110_SOFT_RST_REG, ADIN1110_SWRELEASE_KEY1);
 	if (ret)
-		return ret;
+		goto out;
 
 	ret = adin1110_reg_write(desc, ADIN1110_SOFT_RST_REG, ADIN1110_SWRELEASE_KEY2);
 	if (ret)
-		return ret;
+		goto out;
 
 	ret = adin1110_reg_read(desc, ADIN1110_MAC_RST_STATUS_REG, &val);
 	if (ret)
-		return ret;
+		goto out;
 
-	if (!val)
-		return -EBUSY;
+	if (!val) {
+		ret = -EBUSY;
+		goto out;
+	}
 
-	return 0;
+	/* Reconfigure then call adin1110_sync_config() */
+	adin1110_config_unsync(desc);
+
+out:
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
- * @brief Complete the reset sequence.
+ * @brief Check that the reset completed (STATUS0.RESETC) and clear it. Does
+ *        not set CONFIG0.SYNC. The application configures
+ *        the device (time stamps, FIFO sizes, cut-through, ...) and then calls
+ *        adin1110_sync_config().
  * @param desc - the device descriptor.
  * @return 0 in case of success, negative error code otherwise
  */
@@ -3527,21 +3559,41 @@ static int adin1110_check_reset(struct adin1110_desc *desc)
 	uint32_t reg_val;
 	int ret;
 
-	/* oa_tc6_init() already waited for RESETC and cleared STATUS0 */
-	if (desc->oa_tc6_spi)
-		goto sync;
-
-	ret = adin1110_reg_read(desc, ADIN1110_STATUS0_REG, &reg_val);
+	ret = adin1110_access_begin(desc);
 	if (ret)
 		return ret;
 
-	reg_val = no_os_field_get(ADIN1110_RESETC_MASK, reg_val);
-	if (!reg_val)
-		return -EBUSY;
+	/* oa_tc6_init() has already handled RESETC. Its oa_tc6_setup_config0()
+	 * programs CPS before setting CONFIG0.SYNC, as required by the datasheet.
+	 * The datasheet's MAC initialization sequence also puts cut-through
+	 * setup before SYNC. A later adin1110_mac_set_cut_through_mode() call
+	 * is therefore out of that order. Clearing the software flags allows
+	 * the setter until adin1110_mac_sync_config(); it does not clear SYNC.
+	 */
+	if (desc->oa_tc6_spi) {
+		desc->config_sync = false;
+		desc->mac_desc->config_sync = false;
+		goto out;
+	}
 
-sync:
-	return adin1110_reg_update(desc, ADIN1110_CONFIG1_REG,
-				   ADIN1110_CONFIG1_SYNC, ADIN1110_CONFIG1_SYNC);
+	ret = adin1110_reg_read(desc, ADIN1110_STATUS0_REG, &reg_val);
+	if (ret)
+		goto out;
+
+	reg_val = no_os_field_get(ADIN1110_RESETC_MASK, reg_val);
+	if (!reg_val) {
+		ret = -EBUSY;
+		goto out;
+	}
+
+	/* RESETC is unmasked, clear it so it is not reported as an event */
+	ret = adin1110_reg_write(desc, ADIN1110_STATUS0_REG, ADIN1110_RESETC_MASK);
+	if (ret)
+		goto out;
+
+out:
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
@@ -3555,39 +3607,102 @@ int adin1110_phy_reset(struct adin1110_desc *desc)
 	uint32_t expected_id;
 	int ret;
 
+	if (!desc)
+		return -EINVAL;
 	/* The timing values for the reset sequence are spcified in the datasheet */
-	ret = no_os_gpio_set_value(desc->reset_gpio, NO_OS_GPIO_LOW);
+	if (!desc->reset_gpio)
+		return -ENODEV;
+
+	ret = adin1110_access_begin(desc);
 	if (ret)
 		return ret;
+
+	ret = capi_gpio_pin_set_value(desc->reset_gpio, CAPI_GPIO_LOW);
+	if (ret)
+		goto out;
 
 	no_os_mdelay(10);
 
-	ret = no_os_gpio_set_value(desc->reset_gpio, NO_OS_GPIO_HIGH);
+	ret = capi_gpio_pin_set_value(desc->reset_gpio, CAPI_GPIO_HIGH);
 	if (ret)
-		return ret;
+		goto out;
 
 	no_os_mdelay(90);
 
 	ret = adin1110_reg_read(desc, ADIN1110_PHY_ID_REG, &phy_id);
 	if (ret)
-		return ret;
+		goto out;
 
 	expected_id = driver_data[desc->chip_type].phy_id;
 
 	if (phy_id != expected_id)
-		return -EINVAL;
+		ret = -EINVAL;
 
-	return 0;
+out:
+	adin1110_access_end(desc);
+	return ret;
 }
 
 /**
- * @brief Reset both the MAC and PHY.
+ * @brief Assign the ADIN2111 TS_TIMER and TS_CAPT pins (DIGIO_PINMUX of the
+ *        port 1 PHY) from the descriptor. Both pins are required on ADIN2111.
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin2111_setup_ts_pins(struct adin1110_desc *desc)
+{
+	uint16_t val;
+	int ret;
+
+	if (desc->chip_type != ADIN2111)
+		return 0;
+
+	if (desc->ts_timer_pin < ADIN2111_TS_TIMER_MUX_LED_0 ||
+	    desc->ts_timer_pin > ADIN2111_TS_TIMER_MUX_NA ||
+	    desc->ts_capt_pin < ADIN2111_TS_CAPT_MUX_LED_1 ||
+	    desc->ts_capt_pin > ADIN2111_TS_CAPT_MUX_NA)
+		return -EINVAL;
+
+	ret = adin1110_mdio_read_c45(desc, ADIN1110_MDIO_PHY_ID(0),
+				     ADDR_DIGIO_PINMUX >> 16,
+				     ADDR_DIGIO_PINMUX & 0xFFFF, &val);
+	if (ret)
+		return ret;
+
+	val &= ~(ADIN2111_DIGIO_PINMUX_TS_TIMER_MASK |
+		 ADIN2111_DIGIO_PINMUX_TS_CAPT_MASK);
+
+	val |= no_os_field_prep(ADIN2111_DIGIO_PINMUX_TS_TIMER_MASK,
+				desc->ts_timer_pin) |
+	       no_os_field_prep(ADIN2111_DIGIO_PINMUX_TS_CAPT_MASK,
+				desc->ts_capt_pin);
+
+	return adin1110_mdio_write_c45(desc, ADIN1110_MDIO_PHY_ID(0),
+				       ADDR_DIGIO_PINMUX >> 16,
+				       ADDR_DIGIO_PINMUX & 0xFFFF, val);
+}
+
+/**
+ * @brief Reset both the MAC and PHY, wait for the device and re-apply the
+ *        ADIN2111 TS pin assignment.
  * @param desc - the device descriptor
  * @return 0 in case of success, negative error code otherwise
  */
 int adin1110_sw_reset(struct adin1110_desc *desc)
 {
-	return adin1110_reg_write(desc, ADIN1110_RESET_REG, 0x1);
+	int ret = adin1110_reg_write(desc, ADIN1110_RESET_REG, 0x1);
+
+	if (ret)
+		return ret;
+
+	/* The MAC reset clears CONFIG0.SYNC too */
+	adin1110_config_unsync(desc);
+
+	/* Wait for the MAC and PHY digital interface to initialize */
+	no_os_mdelay(90);
+
+	/* The PHY reset cleared DIGIO_PINMUX */
+	return adin2111_setup_ts_pins(desc);
 }
 
 /**
