@@ -34,6 +34,11 @@ no_os_sources_ifdef(CONFIG_CAPI_TIMER ${CMAKE_CURRENT_SOURCE_DIR}/xilinx_capi_ti
 no_os_sources_ifdef(CONFIG_CAPI_I2C   ${CMAKE_CURRENT_SOURCE_DIR}/xilinx_capi_i2c_ps.c)
 no_os_sources_ifdef(CONFIG_CAPI_I2C   ${CMAKE_CURRENT_SOURCE_DIR}/xilinx_capi_i2c_pl.c)
 
+# XCVR (the GT backend drives its resets through CAPI GPIO)
+if(CONFIG_CAPI_XCVR AND CONFIG_CAPI_GPIO)
+	target_sources(no-os PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/xilinx_capi_xcvr_gt.c)
+endif()
+
 # alloc / time (no XPAR guard — always valid on the PS)
 no_os_sources_ifdef(CONFIG_CAPI_ALLOC ${CMAKE_CURRENT_SOURCE_DIR}/xilinx_capi_alloc.c)
 no_os_sources_ifdef(CONFIG_CAPI_TIME  ${CMAKE_CURRENT_SOURCE_DIR}/xilinx_capi_time.c)

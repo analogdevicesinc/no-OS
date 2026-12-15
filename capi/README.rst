@@ -113,6 +113,15 @@ The header is vendor-neutral. Backends are per transceiver family, not per
 platform: one platform can carry several families. ``CAPI_XCVR`` selects
 ``CAPI_ALLOC`` and ``CAPI_TIME``, which the backends use.
 
+Backends:
+
+* ``capi_xcvr_xilinx_gt_ops`` (``platform/xilinx/xilinx_capi_xcvr_gt.h``) -
+  AMD GT transceivers whose reset controller is driven from GPIO, as in the
+  Versal reference designs. ``refclk_enable`` pulses the PLL reset and
+  ``reset`` the datapath reset, each followed by a wait on reset-done, all
+  through CAPI GPIO pins. Built when both ``CAPI_XCVR`` and ``CAPI_GPIO`` are
+  enabled.
+
 The JESD204 link cores (``drivers/axi_core/jesd204``) take an optional
 transceiver handle in their init parameters (``xcvr``) and bring the
 transceiver up through it during the JESD204 state machine.
