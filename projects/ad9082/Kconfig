@@ -40,6 +40,14 @@ config AD9082_CAPI_DMA_EXAMPLE
 	  transceiver handles and the DMA buffer cache maintenance done with
 	  capi_cache.
 
+config AD9082_CAPI_IIO_EXAMPLE
+	bool "CAPI IIO example"
+	depends on IIO && CAPI_XCVR && CAPI_GPIO && CAPI_CACHE
+	help
+	  The IIO example with the GT transceiver resets driven through CAPI
+	  transceiver handles and the IIO buffer cache maintenance done with
+	  capi_cache.
+
 endchoice
 
 endmenu
