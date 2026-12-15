@@ -56,6 +56,18 @@
 			}
 		},
 		{
+			"name": "adin2111ebz",
+			"description": "ADIN2111-EBZ board",
+			"inherits": "stm32-base",
+			"cacheVariables": {
+				"BOARD": "adin2111ebz",
+				"USE_VENDOR_TOOLCHAIN": "ON",
+				"PLATFORM": "stm32",
+				"TARGET": "stm32l4s5",
+				"BOARD_CONFIG_FILE": "adin2111ebz_defconfig"
+			}
+		},
+		{
 			"name": "nucleo-f401re",
 			"description": "NUCLEO-F401RE board",
 			"inherits": "stm32-base",

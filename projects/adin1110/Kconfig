@@ -16,6 +16,30 @@ config ADIN1110_FRAME_GEN_CHK_EXAMPLE
 	  integrity using the frame checker. At the end of execution,
 	  error statistics and frame counts are reported via the debug interface.
 
+config ADIN1110_FRAME_TRX_EXAMPLE
+	bool "ADIN1110/ADIN2111 frame TX/RX loop back check example"
+	depends on NET && ADIN1110
+	help
+	  This example demonstrates Ethernet frame transmission and reception
+	  between two ADIN1110 or ADIN2111 evaluation boards. One board
+	  generates and transmits indexed frames to the other board, which
+	  loops them back. The originating board receives the looped-back
+	  frames, checks their index sequence, and reports the sent and
+	  received frame counts and MAC statistics counters through a serial
+	  interface.
+	  Requires two boards: board 1 runs frame_trx, board 2 runs
+	  hw_loopback.
+
+config ADIN1110_HW_LOOPBACK_EXAMPLE
+	bool "ADIN1110/ADIN2111 hardware loopback example"
+	depends on NET && ADIN1110
+	help
+	  Puts the PHY of each port in MAC interface remote loopback, so frames
+	  received from the link partner are sent straight back. Supports
+	  ADIN1110 and ADIN2111 (all ports). The link state of each port is
+	  reported through the serial interface.
+	  Run this on board 2 as the link partner for the frame_trx example.
+
 config ADIN1110_OA_TC6_PERF_EXAMPLE
 	bool "ADIN1110 OA TC6 full duplex performance example"
 	depends on NET && ADIN1110

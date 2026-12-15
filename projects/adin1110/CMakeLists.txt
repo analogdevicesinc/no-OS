@@ -24,6 +24,20 @@ if(CONFIG_ADIN1110_FRAME_GEN_CHK_EXAMPLE)
     )
 endif()
 
+# Frame TX/RX example with hardware loopback
+if(CONFIG_ADIN1110_FRAME_TRX_EXAMPLE)
+    target_sources(adin1110 PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/frame_trx/frame_trx_example.c
+    )
+endif()
+
+# Hardware loopback example
+if(CONFIG_ADIN1110_HW_LOOPBACK_EXAMPLE)
+    target_sources(adin1110 PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/hw_loopback/hw_loopback_example.c
+    )
+endif()
+
 # ADIN1110 OA TC6 full duplex performance example
 if(CONFIG_ADIN1110_OA_TC6_PERF_EXAMPLE)
     target_sources(adin1110 PRIVATE
