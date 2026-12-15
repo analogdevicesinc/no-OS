@@ -3535,8 +3535,8 @@ static int adin2111_setup_ts_pins(struct adin1110_desc *desc)
 		return -EINVAL;
 
 	ret = adin1110_mdio_read_c45(desc, ADIN1110_MDIO_PHY_ID(0),
-				     ADDR_DIGIO_PINMUX >> 16,
-				     ADDR_DIGIO_PINMUX & 0xFFFF, &val);
+				     ADIN1110_PHY_DIGIO_PINMUX_REG >> 16,
+				     ADIN1110_PHY_DIGIO_PINMUX_REG & 0xFFFF, &val);
 	if (ret)
 		return ret;
 
@@ -3549,8 +3549,8 @@ static int adin2111_setup_ts_pins(struct adin1110_desc *desc)
 				desc->ts_capt_pin);
 
 	return adin1110_mdio_write_c45(desc, ADIN1110_MDIO_PHY_ID(0),
-				       ADDR_DIGIO_PINMUX >> 16,
-				       ADDR_DIGIO_PINMUX & 0xFFFF, val);
+				       ADIN1110_PHY_DIGIO_PINMUX_REG >> 16,
+				       ADIN1110_PHY_DIGIO_PINMUX_REG & 0xFFFF, val);
 }
 
 /**

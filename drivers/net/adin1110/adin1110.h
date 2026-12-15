@@ -27,7 +27,6 @@ struct capi_spi_device;
 #include "adin1110_mac.h"
 #include "adin1110_phy.h"
 
-#define ADIN1110_BUFF_LEN			1530
 #define ADIN1110_OA_TX_BUFF_NUM			2
 #define ADIN1110_OA_RX_BUFF_NUM			5
 /* Most Generic SPI FIFO bursts one datapath poll may clock */
@@ -351,6 +350,9 @@ struct adin1110_status {
 	/* TIMESTAMP_RDY: captures A/B/C for Port 1 (STATUS0) and Port 2 (STATUS1) */
 	struct adin1110_mac_ts_timespec egress_ts[3];
 	struct adin1110_mac_ts_timespec p2_egress_ts[3];
+	uint32_t link_valid_ports;
+	uint32_t link_up_ports;
+	uint32_t link_changed_ports;
 };
 
 struct adin1110_frame_buffer;
@@ -500,6 +502,42 @@ struct adin1110_oa_tx_info {
 };
 
 /**
+ * @brief ADIN2111 TS_TIMER pin, DIGIO_PINMUX.DIGIO_TSTIMER_PINMUX values.
+ */
+enum adin2111_ts_timer_pin {
+	ADIN2111_TS_TIMER_MUX_LED_0 = 0x1,
+	ADIN2111_TS_TIMER_MUX_INT_N = 0x2,
+	ADIN2111_TS_TIMER_MUX_NA = 0x3,
+};
+
+/**
+ * @brief ADIN2111 TS_CAPT pin, DIGIO_PINMUX.DIGIO_TSCAPT_PINMUX values.
+ */
+enum adin2111_ts_capt_pin {
+	/*!< TS_CAPT assigned to LED_1. */
+	ADIN2111_TS_CAPT_MUX_LED_1 = 0x1,
+	/*!< TS_CAPT assigned to TEST_1. */
+	ADIN2111_TS_CAPT_MUX_TEST_1 = 0x2,
+	/*!< TS_CAPT not assigned to any pin. */
+	ADIN2111_TS_CAPT_MUX_NA = 0x3,
+};
+
+/**
+ * @brief ADIN2111 Dynamic forwarding table entry.
+ */
+struct adin2111_dynamic_table_entry {
+	/* Age of the entry, if 0 the entry is not valid. */
+	uint8_t age;
+	/* Frames with the MAC address source were received from this port. */
+	uint8_t from_port;
+	/* MAC address. */
+	uint8_t mac_address[ADIN1110_ETH_ALEN];
+	/* The entry has been refreshed by another frame arriving from the
+	 * same source address. */
+	uint8_t refresh;
+};
+
+/**
  * @brief ADIN1110 device descriptor.
  */
 struct adin1110_desc {
@@ -621,42 +659,6 @@ enum adin2111_port {
 	ADIN2111_PORT_1 = 0,
 	ADIN2111_PORT_2 = 1,
 	ADIN2111_PORT_NUM = 2,
-};
-
-/**
- * @brief ADIN2111 TS_TIMER pin, DIGIO_PINMUX.DIGIO_TSTIMER_PINMUX values.
- */
-enum adin2111_ts_timer_pin {
-	ADIN2111_TS_TIMER_MUX_LED_0 = (ENUM_DIGIO_PINMUX_DIGIO_TSTIMER_PINMUX_LED_0),
-	ADIN2111_TS_TIMER_MUX_INT_N = (ENUM_DIGIO_PINMUX_DIGIO_TSTIMER_PINMUX_INT_N),
-	ADIN2111_TS_TIMER_MUX_NA = (ENUM_DIGIO_PINMUX_DIGIO_TSTIMER_PINMUX_TS_TIMER_NA),
-};
-
-/**
- * @brief ADIN2111 TS_CAPT pin, DIGIO_PINMUX.DIGIO_TSCAPT_PINMUX values.
- */
-enum adin2111_ts_capt_pin {
-	/*!< TS_CAPT assigned to LED_1. */
-    ADIN2111_TS_CAPT_MUX_LED_1  =  (0X0001U),
-	/*!< TS_CAPT assigned to TEST_1. */
-    ADIN2111_TS_CAPT_MUX_TEST_1 =  (0X0002U),
-	/*!< TS_CAPT not assigned to any pin. */
-    ADIN2111_TS_CAPT_MUX_NA     =  (0X0003U),
-};
-
-/**
- * @brief ADIN2111 Dynamic forwarding table entry.
- */
-struct adin2111_dynamic_table_entry {
-	/* Age of the entry, if 0 the entry is not valid. */
-	uint8_t age;
-	/* Frames with the MAC address source were received from this port. */
-	uint8_t from_port;
-	/* MAC address. */
-	uint8_t mac_address[ADIN1110_ETH_ALEN];
-	/* The entry has been refreshed by another frame arriving from the
-	 * same source address. */
-	uint8_t refresh;
 };
 
 /**
