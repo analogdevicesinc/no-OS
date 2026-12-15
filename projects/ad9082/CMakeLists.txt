@@ -36,6 +36,17 @@ if(CONFIG_AD9082_CAPI_DMA_EXAMPLE)
     )
 endif()
 
+if(CONFIG_AD9082_CAPI_IIO_EXAMPLE)
+    target_sources(ad9082 PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/capi_iio_example/capi_iio_example.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/capi/capi_xcvr_setup.c
+    )
+    target_include_directories(ad9082 PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/capi_iio_example
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/capi
+    )
+endif()
+
 if(CONFIG_AD9082_DMA_EXAMPLE)
     target_sources(ad9082 PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src/examples/dma_example/dma_example.c

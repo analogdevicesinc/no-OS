@@ -208,6 +208,25 @@ output and the capture flow match the DMA example, apart from the first line:
       --project ad9082 --variant capi_dma_example --board vpk180 \
       --hardware /path/to/ad9082_fmca_ebz_vpk180/system_top.xsa
 
+CAPI IIO Example
+~~~~~~~~~~~~~~~~
+
+The CAPI IIO example (variant ``capi_iio_example``) is the IIO example with the
+GT resets driven through CAPI transceiver handles, as in the CAPI basic example,
+and the cache callbacks given to the IIO ADC/DAC drivers done with
+``capi_cache``. It is used from the host the same way as the IIO example, and
+its first line is:
+
+.. code-block:: bash
+
+   Hello, this is the CAPI iio example for ad9082
+
+.. code-block:: bash
+
+   python tools/scripts/no_os_build.py build \
+      --project ad9082 --variant capi_iio_example --board vpk180 \
+      --hardware /path/to/ad9082_fmca_ebz_vpk180/system_top.xsa
+
 DMA Example
 ~~~~~~~~~~~
 
@@ -327,8 +346,8 @@ Build Command
 
 The Xilinx platform uses the CMake/Ninja build system via the ``no_os_build.py``
 helper script. Available variants: ``basic_example``, ``capi_basic_example``,
-``capi_dma_example``, ``dma_example``, ``iio_example``. Available board:
-``vpk180``.
+``capi_dma_example``, ``capi_iio_example``, ``dma_example``, ``iio_example``.
+Available board: ``vpk180``.
 
 The VPK180 runs no-OS on the Versal **Cortex-A72** application processor (APU),
 or on the **Cortex-R5F** real-time processor (RPU). The core is selected with
