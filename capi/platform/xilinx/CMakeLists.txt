@@ -9,6 +9,7 @@
 
 # UART
 no_os_sources_ifdef(CONFIG_CAPI_UART  ${CMAKE_CURRENT_SOURCE_DIR}/xilinx_capi_uart_ps.c)
+no_os_sources_ifdef(CONFIG_CAPI_UART  ${CMAKE_CURRENT_SOURCE_DIR}/xilinx_capi_uart_psv.c)
 no_os_sources_ifdef(CONFIG_CAPI_UART  ${CMAKE_CURRENT_SOURCE_DIR}/xilinx_capi_uart_pl_lite.c)
 no_os_sources_ifdef(CONFIG_CAPI_UART  ${CMAKE_CURRENT_SOURCE_DIR}/xilinx_capi_uart_pl_ns550.c)
 

@@ -21,6 +21,9 @@
 #ifdef XPAR_XUARTPS_NUM_INSTANCES
 #include "xuartps.h"
 #endif
+#ifdef XPAR_XUARTPSV_NUM_INSTANCES
+#include "xuartpsv.h"
+#endif
 #ifdef XPAR_XUARTLITE_NUM_INSTANCES
 #include "xuartlite.h"
 #include "xuartlite_l.h"
