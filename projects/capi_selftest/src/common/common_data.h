@@ -483,6 +483,16 @@ extern const struct capi_uart_config uart_async_config;
 #define DMA_HAS_IRQ		1
 #endif /* DMA_HAS_IRQ */
 
+/*
+ *   DMA_HAS_DATA_WIDTH - the backend honours a per-transfer data width wider
+ *                        than a byte (DMA_XFER_EXTRA_SET_WIDTH() and
+ *                        DMA_WIDTH_HALF_WORD / DMA_WIDTH_WORD are provided by
+ *                        the platform). Gates the WIDTH case.
+ */
+#ifndef DMA_HAS_DATA_WIDTH
+#define DMA_HAS_DATA_WIDTH	0
+#endif /* DMA_HAS_DATA_WIDTH */
+
 /**
  * @brief CAPI DMA configuration for the memory-to-memory tests.
  */
