@@ -43,6 +43,7 @@ struct capi_uart_xilinx_config {
  * @brief Xilinx UART operations tables. Select one via config->ops.
  */
 extern const struct capi_uart_ops capi_uart_xilinx_ps_ops;
+extern const struct capi_uart_ops capi_uart_xilinx_psv_ops;
 extern const struct capi_uart_ops capi_uart_xilinx_pl_lite_ops;
 extern const struct capi_uart_ops capi_uart_xilinx_pl_ns550_ops;
 
