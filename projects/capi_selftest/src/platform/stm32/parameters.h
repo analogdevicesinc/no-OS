@@ -346,6 +346,12 @@ void i2c_platform_set_target_handle(struct capi_i2c_controller_handle *handle);
  */
 #define DMA_HAS_IRQ		0
 
+/* newlib reports the live heap, so the DMA teardown case can detect leaks. */
+#include <malloc.h>
+#include "stm32_capi_dma_priv.h"
+#define DMA_HEAP_USED()		((uint32_t)mallinfo().uordblks)
+#define DMA_USER_HANDLE_INIT()	CAPI_DMA_HANDLE_STM32_INIT()
+
 /* Largest buffer the DMA sizes sweep / increment cases allocate (bytes). */
 #define DMA_MAX_XFER_SIZE	256U
 
