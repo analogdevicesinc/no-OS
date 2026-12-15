@@ -9,6 +9,9 @@
 *******************************************************************************/
 
 #include "common_data.h"
+#ifdef CONFIG_CAPI_XCVR
+#include "capi_xcvr_setup.h"
+#endif
 #include "parameters.h"
 #include "no_os_error.h"
 #include "no_os_spi.h"
@@ -227,6 +230,7 @@ int32_t app_jesd_init(struct no_os_clk clk[2],
 		.lane_clk_khz = rx_lane_clk_khz
 	};
 
+#ifndef CONFIG_CAPI_XCVR
 	/*
 	 * GT reset over AXI GPIO (SDT BSP: XGpio_LookupConfig() matches on base
 	 * address, not DeviceId).  Same AXI GPIO controller as the MxFE reset.
@@ -268,13 +272,29 @@ int32_t app_jesd_init(struct no_os_clk clk[2],
 		.platform_ops = &xil_gpio_ops,
 		.extra = &gt_gpio_extra
 	};
+#endif
 
+#ifdef CONFIG_CAPI_XCVR
+	/*
+	 * CAPI examples: the GT resets go through CAPI transceiver handles
+	 * (capi_xcvr_setup.c), at the same JESD204 states as the GPIO path
+	 * the other examples use: TX PLL at LINK_SETUP and datapath at CLOCKS_ENABLE, RX PLL at
+	 * CLOCKS_ENABLE and datapath at LINK_ENABLE.
+	 */
+	tx_jesd_init.xcvr = app_tx_xcvr;
+	tx_jesd_init.xcvr_refclk_op = JESD204_OP_LINK_SETUP;
+	tx_jesd_init.xcvr_release_op = JESD204_OP_CLOCKS_ENABLE;
+	rx_jesd_init.xcvr = app_rx_xcvr;
+	rx_jesd_init.xcvr_refclk_op = JESD204_OP_CLOCKS_ENABLE;
+	rx_jesd_init.xcvr_release_op = JESD204_OP_LINK_ENABLE;
+#else
 	tx_jesd_init.gt_reset_pll = &tx_gt_pll_reset;
 	tx_jesd_init.gt_reset_dp = &tx_gt_dp_reset;
 	tx_jesd_init.gt_reset_done = &tx_gt_reset_done;
 	rx_jesd_init.gt_reset_pll = &rx_gt_pll_reset;
 	rx_jesd_init.gt_reset_dp = &rx_gt_dp_reset;
 	rx_jesd_init.gt_reset_done = &rx_gt_reset_done;
+#endif
 
 	/* Unused on Versal (no ADXCVR reference clock to chain). */
 	(void)reference_clk_khz;
