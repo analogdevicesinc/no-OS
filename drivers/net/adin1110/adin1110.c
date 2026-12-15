@@ -5242,7 +5242,7 @@ static int adin1110_setup_phy(struct adin1110_desc *desc)
 		.read_fn = adin1110_phy_mdio_read,
 		.write_fn = adin1110_phy_mdio_write,
 		.adin_device = desc,
-		.enable_irq = false,
+		.irq_ctrl = NULL,
 	};
 	uint32_t port;
 	int ret;

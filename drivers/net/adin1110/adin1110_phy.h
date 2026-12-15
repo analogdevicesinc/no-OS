@@ -16,7 +16,7 @@
 #define ADIN1110_PHY_H
 
 #include "capi_gpio.h"
-#include "capi_irq.h"
+#include "no_os_irq.h"
 #include "capi_time.h"
 #include "adin1110_mac.h"
 #include "no_os_util.h"
@@ -5191,9 +5191,9 @@ struct adin1110_phy_desc {
 	struct adin1110_phy_stats stats;
 	uint32_t irq_mask;
 	bool irq_pending;
-	uint32_t eth_irq;
-	/* eth_irq is only touched when the PHY interrupt is used */
-	bool irq_en;
+	/* NULL when the PHY interrupt is not used */
+	struct no_os_irq_ctrl_desc *irq_ctrl;
+	uint32_t irq_id;
 };
 
 /*!
@@ -5208,8 +5208,9 @@ struct adin1110_phy_init_param {
 	phy_write_fn  write_fn;
 	enum adin1110_phy_link_status link_status;
 	void *adin_device;
-	bool enable_irq;
-	uint32_t eth_irq;
+	/* Initialized by the caller, NULL to disable the PHY interrupt */
+	struct no_os_irq_ctrl_desc *irq_ctrl;
+	uint32_t irq_id;
 };
 
 /* Allocate and initialize the PHY device. */

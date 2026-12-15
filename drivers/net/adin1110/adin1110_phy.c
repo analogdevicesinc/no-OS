@@ -16,7 +16,7 @@
 static int adin1110_check_identity (struct adin1110_phy_desc *desc,
 				    uint32_t *model_num, uint32_t *rev_num);
 #if defined(ADIN1100)
-static int wait_mdio struct adin1110_phy_desc *desc);
+static int wait_mdio(struct adin1110_phy_desc *desc);
 #endif
 static int adin1110_phy_hw_init (struct adin1110_phy_desc *desc);
 static int adin1110_phy_static_config (struct adin1110_phy_desc *desc,
@@ -47,6 +47,11 @@ int adin1110_phy_init(struct adin1110_phy_desc **desc,
 	{
 		int ret = 0;
 		struct adin1110_phy_desc    *descriptor;
+		struct no_os_callback_desc phy_irq_cb = {
+			.callback = irq_cb,
+			.event = NO_OS_EVT_GPIO,
+			.peripheral = NO_OS_GPIO_IRQ,
+		};
 
 		if (desc == NULL || param == NULL)
 			return -EINVAL;
@@ -70,8 +75,9 @@ int adin1110_phy_init(struct adin1110_phy_desc **desc,
 		descriptor->irq_pending = false;
 		descriptor->read_fn = param->read_fn;
 		descriptor->write_fn = param->write_fn;
-		descriptor->eth_irq = param->eth_irq;
-		descriptor->irq_en = param->enable_irq;
+		/* Set after hw init so MDIO accesses don't re-enable the IRQ early */
+		descriptor->irq_ctrl = NULL;
+		descriptor->irq_id = param->irq_id;
 
 		/* Reset callback settings */
 		descriptor->cb_func = NULL;
@@ -79,22 +85,37 @@ int adin1110_phy_init(struct adin1110_phy_desc **desc,
 
 		descriptor->adin_device = param->adin_device;
 
-		if (param->enable_irq) {
-			capi_irq_disable(param->eth_irq);
-			capi_irq_connect(param->eth_irq, irq_cb, descriptor);
+		phy_irq_cb.ctx = descriptor;
+
+		if (param->irq_ctrl) {
+			ret = no_os_irq_disable(param->irq_ctrl, param->irq_id);
+			if (ret)
+				goto free_desc;
+
+			ret = no_os_irq_register_callback(param->irq_ctrl, param->irq_id,
+							  &phy_irq_cb);
+			if (ret)
+				goto free_desc;
+
+			/* INT is active low */
+			ret = no_os_irq_trigger_level_set(param->irq_ctrl, param->irq_id,
+							  NO_OS_IRQ_EDGE_FALLING);
+			if (ret)
+				goto unregister_cb;
 		}
 
 		ret = adin1110_phy_hw_init(descriptor);
 		if (ret != 0) {
 			descriptor->state = ADIN1110_PHY_STATE_ERROR;
-			if (!param->dev_mem)
-				capi_free(descriptor);
-			return ret;
+			goto unregister_cb;
 		}
 
-		if (param->enable_irq) {
-			/* Enable IRQ */
-			capi_irq_enable(param->eth_irq);
+		if (param->irq_ctrl) {
+			descriptor->irq_ctrl = param->irq_ctrl;
+
+			ret = no_os_irq_enable(param->irq_ctrl, param->irq_id);
+			if (ret)
+				goto unregister_cb;
 
 			/* We may have a pending IRQ that will be services as soon as the IRQ is enabled, */
 			/* set pending IRQ to false and if needed, service it here. */
@@ -102,6 +123,18 @@ int adin1110_phy_init(struct adin1110_phy_desc **desc,
 		}
 
 		*desc = descriptor;
+
+		return 0;
+
+unregister_cb:
+		if (param->irq_ctrl) {
+			no_os_irq_disable(param->irq_ctrl, param->irq_id);
+			no_os_irq_unregister_callback(param->irq_ctrl, param->irq_id,
+						      &phy_irq_cb);
+		}
+free_desc:
+		if (!param->dev_mem)
+			capi_free(descriptor);
 
 		return ret;
 	}
@@ -126,8 +159,20 @@ int adin1110_phy_remove(struct adin1110_phy_desc *desc)
 			     desc->state == ADIN1110_PHY_STATE_UNINITIALIZED))
 		return -EINVAL;
 
-	if (desc->irq_en) {
-		ret = capi_irq_disable(desc->eth_irq);
+	if (desc->irq_ctrl) {
+		struct no_os_callback_desc phy_irq_cb = {
+			.callback = irq_cb,
+			.ctx = desc,
+			.event = NO_OS_EVT_GPIO,
+			.peripheral = NO_OS_GPIO_IRQ,
+		};
+
+		ret = no_os_irq_disable(desc->irq_ctrl, desc->irq_id);
+		if (ret)
+			return ret;
+
+		ret = no_os_irq_unregister_callback(desc->irq_ctrl, desc->irq_id,
+						    &phy_irq_cb);
 		if (ret)
 			return ret;
 	}
@@ -1237,14 +1282,14 @@ static int adin1110_phy_write(struct adin1110_phy_desc *desc, uint32_t reg_addr,
 	if (desc == NULL)
 		return -EINVAL;
 
-	if (desc->irq_en)
-		capi_irq_disable(desc->eth_irq);
+	if (desc->irq_ctrl)
+		no_os_irq_disable(desc->irq_ctrl, desc->irq_id);
 
 	if (desc->write_fn(desc->adin_device, desc->phy_addr, reg_addr, data) != 0)
 		ret = -EIO;
 
-	if (desc->irq_en)
-		capi_irq_enable(desc->eth_irq);
+	if (desc->irq_ctrl)
+		no_os_irq_enable(desc->irq_ctrl, desc->irq_id);
 
 	return ret;
 }
@@ -1267,8 +1312,8 @@ static int adin1110_phy_read(struct adin1110_phy_desc *desc, uint32_t reg_addr,
 	if (desc == NULL)
 		return -EINVAL;
 
-	if (desc->irq_en)
-		capi_irq_disable(desc->eth_irq);
+	if (desc->irq_ctrl)
+		no_os_irq_disable(desc->irq_ctrl, desc->irq_id);
 
 	/* The only error returned by the HAL function is caused by 2nd TA bit */
 	/* not being pulled low, which indicates the MDIO interface on the PHY */
@@ -1277,8 +1322,8 @@ static int adin1110_phy_read(struct adin1110_phy_desc *desc, uint32_t reg_addr,
 	if (ret != 0)
 		ret = -EIO;
 
-	if (desc->irq_en)
-		capi_irq_enable(desc->eth_irq);
+	if (desc->irq_ctrl)
+		no_os_irq_enable(desc->irq_ctrl, desc->irq_id);
 
 	return ret;
 }
