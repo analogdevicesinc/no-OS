@@ -4484,6 +4484,652 @@ int adin1110_set_service_scheduler(struct adin1110_desc *desc,
 }
 
 /**
+ * @brief Set the auto-negotiation advertised TX mode of a port's PHY.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param tx_mode - the TX mode to advertise
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_an_adv_tx_mode(struct adin1110_desc *desc, uint32_t port,
+			    enum adin1110_phy_an_adv_tx_mode tx_mode)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_an_adv_tx_mode(phy, tx_mode);
+}
+
+/**
+ * @brief Set the auto-negotiation advertised master/slave configuration.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param ms_cfg - the master/slave configuration to advertise
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_an_adv_mst_slv_cfg(struct adin1110_desc *desc, uint32_t port,
+				enum adin1110_phy_an_adv_master_slave_cfg ms_cfg)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_an_adv_mst_slv_cfg(phy, ms_cfg);
+}
+
+/**
+ * @brief Enable or disable auto-negotiation on a port's PHY.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param enable - true to enable auto-negotiation
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_an_enable(struct adin1110_desc *desc, uint32_t port, bool enable)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_an_enable(phy, enable);
+}
+
+/**
+ * @brief Put a port's PHY into software power-down.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_enter_software_powerdown(struct adin1110_desc *desc, uint32_t port)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_enter_software_powerdown(phy);
+}
+
+/**
+ * @brief Take a port's PHY out of software power-down.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_exit_software_powerdown(struct adin1110_desc *desc, uint32_t port)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_exit_software_powerdown(phy);
+}
+
+/**
+ * @brief Read whether a port's PHY is in software power-down.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param enable - true if the PHY is in software power-down
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_get_software_powerdown(struct adin1110_desc *desc, uint32_t port,
+				    bool *enable)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_get_software_powerdown(phy, enable);
+}
+
+/**
+ * @brief Read the link status of a port's PHY.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param status - the link status
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_get_link_status(struct adin1110_desc *desc, uint32_t port,
+			     enum adin1110_phy_link_status *status)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_get_link_status(phy, status);
+}
+
+/**
+ * @brief Restart auto-negotiation on a port's PHY.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_renegotiate(struct adin1110_desc *desc, uint32_t port)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_renegotiate(phy);
+}
+
+/**
+ * @brief Read the auto-negotiation status of a port's PHY.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param status - the auto-negotiation status
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_get_an_status(struct adin1110_desc *desc, uint32_t port,
+			   struct adin1110_phy_an_status *status)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_get_an_status(phy, status);
+}
+
+/**
+ * @brief Reset a port's PHY.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param reset_type - the type of reset
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_reset_phy(struct adin1110_desc *desc, uint32_t port,
+		       enum adin1110_phy_reset_type reset_type)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_reset_phy_dev(phy, reset_type);
+}
+
+/**
+ * @brief Set the loopback mode of a port's PHY.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param loopback_mode - the loopback mode
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_set_loopback_mode(struct adin1110_desc *desc, uint32_t port,
+			       enum adin1110_phy_loopback_mode loopback_mode)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_set_loopback_mode(phy, loopback_mode);
+}
+
+/**
+ * @brief Set the test mode of a port's PHY.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param test_mode - the test mode
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_set_test_mode(struct adin1110_desc *desc, uint32_t port,
+			   enum adin1110_phy_test_mode test_mode)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_set_test_mode(phy, test_mode);
+}
+
+/**
+ * @brief Enable or disable a PHY LED.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param led_sel - the LED to control
+ * @param enable - true to enable the LED
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_led_en(struct adin1110_desc *desc, uint32_t port,
+		    enum adin1110_phy_led_port led_sel, bool enable)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_led_en(phy, led_sel, enable);
+}
+
+/**
+ * @brief Set the blink on and off times of a PHY LED.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param led_sel - the LED to configure
+ * @param blink_on - the on time
+ * @param blink_off - the off time
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_led_blink_time(struct adin1110_desc *desc, uint32_t port,
+			    enum adin1110_phy_led_port led_sel,
+			    uint32_t blink_on, uint32_t blink_off)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_led_blink_time(phy, led_sel, blink_on, blink_off);
+}
+
+/**
+ * @brief Read the capabilities of a port's PHY.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param capabilities - the capabilities bitmask
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_get_capabilities(struct adin1110_desc *desc, uint32_t port,
+			      uint16_t *capabilities)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_get_capabilities(phy, capabilities);
+}
+
+/**
+ * @brief Read the MSE link quality of a port's PHY.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param mse_link_quality - the MSE link quality
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_get_mse_link_quality(struct adin1110_desc *desc, uint32_t port,
+				  struct adin1110_phy_mse_link_quality *mse_link_quality)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_get_mse_link_quality(phy, mse_link_quality);
+}
+
+/**
+ * @brief Enable or disable the frame generator of a port's PHY.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param enable - true to enable the frame generator
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_frame_gen_en(struct adin1110_desc *desc, uint32_t port, bool enable)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_frame_gen_en(phy, enable);
+}
+
+/**
+ * @brief Set the frame generator mode of a port's PHY.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param mode - the frame generator mode
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_frame_gen_set_mode(struct adin1110_desc *desc, uint32_t port,
+				enum adin1110_phy_frame_gen_mode mode)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+    
+	if (mode < ADIN1110_PHY_FRAME_GEN_MODE_BURST || 
+		mode > ADIN1110_PHY_FRAME_GEN_MODE_CONT)
+        	return -EINVAL;
+    
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_frame_gen_set_mode(phy, mode);
+}
+
+/**
+ * @brief Set the number of frames the frame generator sends.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param frame_cnt - the number of frames
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_frame_gen_set_frame_cnt(struct adin1110_desc *desc, uint32_t port,
+				     uint32_t frame_cnt)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_frame_gen_set_frame_cnt(phy, frame_cnt);
+}
+
+/**
+ * @brief Set the payload of the frames the frame generator sends.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param payload - the payload pattern
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_frame_gen_set_frame_payload(struct adin1110_desc *desc,
+					 uint32_t port,
+					 enum adin1110_phy_frame_gen_payload payload)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+    
+	if (payload < ADIN1110_PHY_FRAME_GEN_PAYLOAD_NONE ||
+		payload > ADIN1110_PHY_FRAME_GEN_PAYLOAD_DECR)
+		return -EINVAL;
+    
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_frame_gen_set_frame_payload(phy, payload);
+}
+
+/**
+ * @brief Set the length of the frames the frame generator sends.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param frame_len - the frame length
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_frame_gen_set_frame_len(struct adin1110_desc *desc, uint32_t port,
+				     uint16_t frame_len)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+    
+	if (frame_len < ADIN1110_ETH_MIN_LEN ||
+		frame_len > ADIN1110_ETH_MAX_LEN)
+		return -EINVAL;
+    
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_frame_gen_set_frame_len(phy, frame_len);
+}
+
+/**
+ * @brief Set the inter-frame gap of the frame generator.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param ifg_len - the inter-frame gap length
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_frame_gen_set_ifg_len(struct adin1110_desc *desc, uint32_t port,
+				   uint16_t ifg_len)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_frame_gen_set_ifg_len(phy, ifg_len);
+}
+
+/**
+ * @brief Restart the frame generator of a port's PHY.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_frame_gen_restart(struct adin1110_desc *desc, uint32_t port)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_frame_gen_restart(phy);
+}
+
+/**
+ * @brief Read whether the frame generator has finished.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param fg_done - true if the frame generator is done
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_frame_gen_done(struct adin1110_desc *desc, uint32_t port,
+			    bool *fg_done)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_frame_gen_done(phy, fg_done);
+}
+
+/**
+ * @brief Enable or disable the frame checker of a port's PHY.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param enable - true to enable the frame checker
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_frame_chk_en(struct adin1110_desc *desc, uint32_t port, bool enable)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_frame_chk_en(phy, enable);
+}
+
+/**
+ * @brief Select the source the frame checker counts frames from.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param source - the frame checker source
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_frame_chk_source_select(struct adin1110_desc *desc, uint32_t port,
+				     enum adin1110_phy_frame_chk_source source)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS) ||
+		(source != ADIN1110_PHY_FRAME_CHK_SOURCE_PHY &&
+		source != ADIN1110_PHY_FRAME_CHK_SOURCE_MAC))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_frame_chk_source_select(phy, source);
+}
+
+/**
+ * @brief Read the frame count of the frame checker.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param cnt - the frame count
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_frame_chk_read_frame_cnt(struct adin1110_desc *desc, uint32_t port,
+				      uint32_t *cnt)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_frame_chk_read_frame_cnt(phy, cnt);
+}
+
+/**
+ * @brief Read the RX error count of the frame checker.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param cnt - the RX error count
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_frame_chk_read_rx_err_cnt(struct adin1110_desc *desc, uint32_t port,
+				       uint16_t *cnt)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_frame_chk_read_rx_err_cnt(phy, cnt);
+}
+
+/**
+ * @brief Read the error counters of the frame checker.
+ * @param desc - the device descriptor
+ * @param port - the port (ADIN2111 only, ADIN1110 uses its single port)
+ * @param cnt - the error counters
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_frame_chk_read_error_cnt(struct adin1110_desc *desc, uint32_t port,
+				      struct adin1110_phy_frame_chk_error_counters *cnt)
+{
+	struct adin1110_phy_desc *phy;
+
+	if (!desc || (desc->chip_type == ADIN2111 && port >= ADIN2111_PORTS))
+		return -EINVAL;
+
+	phy = desc->phy_desc[desc->chip_type == ADIN1110 ? ADIN2111_PORT_1 : port];
+	if (!phy)
+		return -EINVAL;
+
+	return adin1110_phy_frame_chk_read_error_cnt(phy, cnt);
+}
+
+/**
  * @brief MDIO read for the PHY driver. reg_addr carries the MMD in bits 20:16.
  * @param ctx - the device descriptor
  * @param hw_addr - the PHY address

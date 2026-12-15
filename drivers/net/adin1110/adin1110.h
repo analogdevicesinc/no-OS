@@ -895,6 +895,107 @@ int adin1110_set_user_context(struct adin1110_desc *, void *);
 /* Get the application pointer stored by adin1110_set_user_context(). */
 void *adin1110_get_user_context(struct adin1110_desc *);
 
+/* Set the auto-negotiation advertised TX mode of a port's PHY. */
+int adin1110_an_adv_tx_mode(struct adin1110_desc *, uint32_t,
+			    enum adin1110_phy_an_adv_tx_mode);
+
+/* Set the auto-negotiation advertised master/slave configuration of a port's PHY. */
+int adin1110_an_adv_mst_slv_cfg(struct adin1110_desc *, uint32_t,
+				enum adin1110_phy_an_adv_master_slave_cfg);
+
+/* Enable or disable auto-negotiation on a port's PHY. */
+int adin1110_an_enable(struct adin1110_desc *, uint32_t, bool);
+
+/* Put a port's PHY into software power-down. */
+int adin1110_enter_software_powerdown(struct adin1110_desc *, uint32_t);
+
+/* Take a port's PHY out of software power-down. */
+int adin1110_exit_software_powerdown(struct adin1110_desc *, uint32_t);
+
+/* Read whether a port's PHY is in software power-down. */
+int adin1110_get_software_powerdown(struct adin1110_desc *, uint32_t, bool *);
+
+/* Read the link status of a port's PHY. */
+int adin1110_get_link_status(struct adin1110_desc *, uint32_t,
+			     enum adin1110_phy_link_status *);
+
+/* Restart auto-negotiation on a port's PHY. */
+int adin1110_renegotiate(struct adin1110_desc *, uint32_t);
+
+/* Read the auto-negotiation status of a port's PHY. */
+int adin1110_get_an_status(struct adin1110_desc *, uint32_t,
+			   struct adin1110_phy_an_status *);
+
+/* Reset a port's PHY. */
+int adin1110_reset_phy(struct adin1110_desc *, uint32_t,
+		       enum adin1110_phy_reset_type);
+
+/* Set the loopback mode of a port's PHY. */
+int adin1110_set_loopback_mode(struct adin1110_desc *, uint32_t,
+			       enum adin1110_phy_loopback_mode);
+
+/* Set the test mode of a port's PHY. */
+int adin1110_set_test_mode(struct adin1110_desc *, uint32_t,
+			   enum adin1110_phy_test_mode);
+
+/* Enable or disable a PHY LED. */
+int adin1110_led_en(struct adin1110_desc *, uint32_t,
+		    enum adin1110_phy_led_port, bool);
+
+/* Set the on and off blink times of a PHY LED. */
+int adin1110_led_blink_time(struct adin1110_desc *, uint32_t,
+			    enum adin1110_phy_led_port, uint32_t, uint32_t);
+
+/* Read the capabilities of a port's PHY. */
+int adin1110_get_capabilities(struct adin1110_desc *, uint32_t, uint16_t *);
+
+/* Read the MSE link quality of a port's PHY. */
+int adin1110_get_mse_link_quality(struct adin1110_desc *, uint32_t,
+				  struct adin1110_phy_mse_link_quality *);
+
+/* Enable or disable the frame generator of a port's PHY. */
+int adin1110_frame_gen_en(struct adin1110_desc *, uint32_t, bool);
+
+/* Set the frame generator mode of a port's PHY. */
+int adin1110_frame_gen_set_mode(struct adin1110_desc *, uint32_t,
+				enum adin1110_phy_frame_gen_mode);
+
+/* Set the number of frames the frame generator sends. */
+int adin1110_frame_gen_set_frame_cnt(struct adin1110_desc *, uint32_t, uint32_t);
+
+/* Set the payload pattern of the frames the frame generator sends. */
+int adin1110_frame_gen_set_frame_payload(struct adin1110_desc *, uint32_t,
+					 enum adin1110_phy_frame_gen_payload);
+
+/* Set the length of the frames the frame generator sends. */
+int adin1110_frame_gen_set_frame_len(struct adin1110_desc *, uint32_t, uint16_t);
+
+/* Set the inter-frame gap of the frame generator. */
+int adin1110_frame_gen_set_ifg_len(struct adin1110_desc *, uint32_t, uint16_t);
+
+/* Restart the frame generator of a port's PHY. */
+int adin1110_frame_gen_restart(struct adin1110_desc *, uint32_t);
+
+/* Read whether the frame generator of a port's PHY has finished. */
+int adin1110_frame_gen_done(struct adin1110_desc *, uint32_t, bool *);
+
+/* Enable or disable the frame checker of a port's PHY. */
+int adin1110_frame_chk_en(struct adin1110_desc *, uint32_t, bool);
+
+/* Select the source the frame checker counts frames from. */
+int adin1110_frame_chk_source_select(struct adin1110_desc *, uint32_t,
+				     enum adin1110_phy_frame_chk_source);
+
+/* Read the frame count of the frame checker. */
+int adin1110_frame_chk_read_frame_cnt(struct adin1110_desc *, uint32_t, uint32_t *);
+
+/* Read the RX error count of the frame checker. */
+int adin1110_frame_chk_read_rx_err_cnt(struct adin1110_desc *, uint32_t, uint16_t *);
+
+/* Read all error counters of the frame checker. */
+int adin1110_frame_chk_read_error_cnt(struct adin1110_desc *, uint32_t,
+				      struct adin1110_phy_frame_chk_error_counters *);
+
 /*
  * Set a MAC filter. The frames with destination MAC addresses matching this will be
  * forwarded to the host.
