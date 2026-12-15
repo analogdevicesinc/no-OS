@@ -32,6 +32,14 @@ config AD9082_CAPI_BASIC_EXAMPLE
 	  CAPI transceiver handles (capi_xcvr, AMD GT backend) instead of the
 	  JESD204 link cores' GPIOs.
 
+config AD9082_CAPI_DMA_EXAMPLE
+	bool "CAPI DMA example"
+	depends on CAPI_XCVR && CAPI_GPIO && CAPI_CACHE
+	help
+	  The DMA example with the GT transceiver resets driven through CAPI
+	  transceiver handles and the DMA buffer cache maintenance done with
+	  capi_cache.
+
 endchoice
 
 endmenu

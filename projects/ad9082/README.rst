@@ -188,6 +188,26 @@ Build it like the other variants:
       --project ad9082 --variant capi_basic_example --board vpk180 \
       --hardware /path/to/ad9082_fmca_ebz_vpk180/system_top.xsa
 
+CAPI DMA Example
+~~~~~~~~~~~~~~~~
+
+The CAPI DMA example (variant ``capi_dma_example``) is the DMA example with the
+GT resets driven through CAPI transceiver handles, as in the CAPI basic example,
+and the cache maintenance around the DMA buffers done with ``capi_cache``
+(``capi_cache_flush_range()`` before the TX DMAC reads the sine buffer,
+``capi_cache_invalidate_range()`` after the RX DMAC writes the capture). The
+output and the capture flow match the DMA example, apart from the first line:
+
+.. code-block:: bash
+
+   Hello, this is the CAPI dma example for ad9082
+
+.. code-block:: bash
+
+   python tools/scripts/no_os_build.py build \
+      --project ad9082 --variant capi_dma_example --board vpk180 \
+      --hardware /path/to/ad9082_fmca_ebz_vpk180/system_top.xsa
+
 DMA Example
 ~~~~~~~~~~~
 
@@ -307,7 +327,7 @@ Build Command
 
 The Xilinx platform uses the CMake/Ninja build system via the ``no_os_build.py``
 helper script. Available variants: ``basic_example``, ``capi_basic_example``,
-``dma_example``, ``iio_example``. Available boards: ``vpk180`` (Cortex-A72 APU) and
+``capi_dma_example``, ``dma_example``, ``iio_example``. Available boards: ``vpk180`` (Cortex-A72 APU) and
 ``vpk180-r5`` (Cortex-R5F RPU).
 
 The VPK180 runs no-OS on the Versal **Cortex-A72** application processor (APU),
