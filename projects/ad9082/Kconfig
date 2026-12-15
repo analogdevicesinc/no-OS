@@ -24,6 +24,14 @@ config AD9082_IIO_EXAMPLE
 	  IIO example that exposes the AD9082 through the IIO framework via
 	  iio_axi_adc and iio_axi_dac, for host-side capture/playback over UART.
 
+config AD9082_CAPI_BASIC_EXAMPLE
+	bool "CAPI basic example"
+	depends on CAPI_XCVR && CAPI_GPIO
+	help
+	  The basic example with the GT transceiver resets driven through
+	  CAPI transceiver handles (capi_xcvr, AMD GT backend) instead of the
+	  JESD204 link cores' GPIOs.
+
 endchoice
 
 endmenu

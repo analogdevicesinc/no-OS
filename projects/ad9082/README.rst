@@ -164,6 +164,30 @@ leaves the GT PLL unlocked and the JESD ``reset-done`` never asserts. A second
 profile for a different link rate will be added under ``profiles/`` when its
 matching bitstream is available.
 
+CAPI Basic Example
+~~~~~~~~~~~~~~~~~~
+
+The CAPI basic example (variant ``capi_basic_example``) runs the same bring-up
+as the basic example, but resets the GT transceivers through CAPI transceiver
+handles (``capi_xcvr``) instead of the JESD204 link cores' ``gt_reset_*``
+GPIOs. The handles use the AMD GT backend (``capi_xcvr_xilinx_gt_ops``), which
+drives the PLL reset, datapath reset and reset-done lines through a CAPI GPIO
+port on channel 2 of the AXI GPIO (pins 32-39). The link cores run the steps at
+the same JESD204 states as the GPIO path, so the output matches the basic
+example apart from its first line:
+
+.. code-block:: bash
+
+   Hello, this is the CAPI basic example for ad9082
+
+Build it like the other variants:
+
+.. code-block:: bash
+
+   python tools/scripts/no_os_build.py build \
+      --project ad9082 --variant capi_basic_example --board vpk180 \
+      --hardware /path/to/ad9082_fmca_ebz_vpk180/system_top.xsa
+
 DMA Example
 ~~~~~~~~~~~
 
@@ -282,8 +306,8 @@ Build Command
 ^^^^^^^^^^^^^
 
 The Xilinx platform uses the CMake/Ninja build system via the ``no_os_build.py``
-helper script. Available variants: ``basic_example``, ``dma_example``,
-``iio_example``. Available board: ``vpk180``.
+helper script. Available variants: ``basic_example``, ``capi_basic_example``,
+``dma_example``, ``iio_example``. Available board: ``vpk180``.
 
 The VPK180 runs no-OS on the Versal **Cortex-A72** application processor (APU),
 or on the **Cortex-R5F** real-time processor (RPU). The core is selected with
