@@ -143,3 +143,8 @@ DMA controller:
 
 A CPU has one data cache, so there is no handle: each platform implements the
 two functions directly.
+
+Implementations:
+
+* Xilinx (``platform/xilinx/xilinx_capi_cache.c``) - the standalone BSP range
+  calls ``Xil_DCacheFlushRange()`` and ``Xil_DCacheInvalidateRange()``.
