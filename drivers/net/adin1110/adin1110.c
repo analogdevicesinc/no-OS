@@ -2795,135 +2795,6 @@ static int adin1110_std_spi_write_fifo_async(struct adin1110_desc *desc,
 }
 
 /**
- * @brief ADIN2111 flood in OA mode: one oa_tc6 frame per port. Only the
- *        port 2 copy reports TX done, so the frame gets a single one.
- * @param desc - the device descriptor
- * @param eth_buff - the frame to be transmitted.
- * @param egress_capt - TTSCx register pair for the egress time stamp
- * @return 0 in case of success, -ENOBUFS if both copies do not fit, negative
- *         error code otherwise
- */
-#if defined(CONFIG_OA_TC6)
-static int adin2111_oa_flood(struct adin1110_desc *desc,
-			     struct adin1110_eth_buff *eth_buff,
-			     enum adin1110_mac_egress_capture egress_capt)
-{
-	struct oa_tc6_queue *q = &desc->oa_desc->tx_q[0];
-	uint32_t head = desc->oa_tx_q.head;
-	int ret;
-
-	/* Both copies or none, so a retry does not send port 1 twice */
-	if (adin1110_queue_available(&desc->oa_tx_q) < 2 ||
-	    q->pool_size - q->count < 2)
-		return -ENOBUFS;
-
-	ret = adin1110_oa_write_frame(desc, 0, eth_buff, egress_capt, false);
-	/* A poll that failed after queuing the frame is retried by the next poll */
-	if (ret && desc->oa_tx_q.head == head)
-		return ret;
-
-	return adin1110_oa_write_frame(desc, 1, eth_buff, egress_capt, true);
-}
-#endif
-
-/**
- * @brief ADIN2111 flood in blocking Generic SPI mode: the frame is written
- *        to each port's TX FIFO in turn.
- * @param desc - the device descriptor
- * @param eth_buff - the frame to be transmitted.
- * @param egress_capt - TTSCx register pair for the egress time stamp
- * @return 0 in case of success, -ENOBUFS if both copies do not fit, negative
- *         error code otherwise
- */
-static int adin2111_std_spi_flood(struct adin1110_desc *desc,
-				  struct adin1110_eth_buff *eth_buff,
-				  enum adin1110_mac_egress_capture egress_capt)
-{
-	uint32_t padded_len;
-	uint32_t tx_space;
-	int ret;
-
-	/* Same length as adin1110_write_fifo_egress() writes */
-	padded_len = adin1110_tx_fsize(desc, eth_buff->len);
-
-	ret = adin1110_reg_read(desc, ADIN1110_TX_SPACE_REG, &tx_space);
-	if (ret)
-		return ret;
-
-	/* Both copies or none, so a retry does not send port 1 twice */
-	if (tx_space < 2 * ADIN1110_FRAME_HEADER_LEN ||
-	    padded_len > tx_space - 2 * ADIN1110_FRAME_HEADER_LEN)
-		return -ENOBUFS;
-
-	ret = adin1110_write_fifo_egress(desc, 0, eth_buff, egress_capt);
-	if (ret)
-		return ret;
-
-	return adin1110_write_fifo_egress(desc, 1, eth_buff, egress_capt);
-}
-
-/**
- * @brief ADIN2111: send a frame to one port, the port its destination MAC was
- *        last received on, or both, in any SPI mode. A flooded frame is
- *        reported by a single TX done: in Generic SPI async mode the same
- *        TX frame is written to port 1, then port 2, in OA mode as two oa_tc6
- *        frames of which only the second reports.
- * @param desc - the device descriptor
- * @param port - the destination port(s). AUTO floods multicast frames and
- *              unknown destinations.
- * @param eth_buff - the frame to be transmitted.
- * @param egress_capt - TTSCx register pair, ADIN1110_MAC_EGRESS_CAPTURE_NONE
- *                      for none
- * @return 0 in case of success, -ENOBUFS if the TX queue or FIFO lacks space
- *         for the frame (or both copies of a flooded one), negative error
- *         code otherwise
- */
-int adin2111_submit_tx_frame(struct adin1110_desc *desc,
-			     enum adin2111_tx_port port,
-			     struct adin1110_eth_buff *eth_buff,
-			     enum adin1110_mac_egress_capture egress_capt)
-{
-	uint32_t dest_port = 0;
-	bool flood = false;
-	int ret;
-
-	if (!desc || !eth_buff || port > ADIN2111_TX_PORT_FLOOD ||
-	    egress_capt > ADIN1110_MAC_EGRESS_CAPTURE_C)
-		return -EINVAL;
-
-	if (desc->chip_type != ADIN2111)
-		return -ENOTSUP;
-
-	if (port == ADIN2111_TX_PORT_1 || port == ADIN2111_TX_PORT_2){
-		dest_port = port;
-	} else if (port == ADIN2111_TX_PORT_FLOOD || (eth_buff->mac_dest[0] & 1) ||
-		 adin2111_fwd_lookup(desc, eth_buff->mac_dest, &dest_port)) {
-		flood = true;	
-	}
-
-	ret = adin1110_access_begin(desc);
-	if (ret)
-		return ret;
-
-	if (!desc->oa_tc6_spi && desc->std_spi_async)
-		ret = adin1110_std_spi_write_fifo_async(desc, dest_port, eth_buff,
-							egress_capt, flood);
-	else if (!flood)
-		ret = adin1110_write_fifo_egress(desc, dest_port, eth_buff, egress_capt);
-#if defined(CONFIG_OA_TC6)
-	else if (desc->oa_tc6_spi)
-		ret = adin2111_oa_flood(desc, eth_buff, egress_capt);
-#endif
-	else
-		ret = adin2111_std_spi_flood(desc, eth_buff, egress_capt);
-
-	adin1110_record_error(desc, ret);
-	adin1110_access_end(desc);
-
-	return ret;
-}
-
-/**
  * @brief Allocate the TX frames and mark them all free (async mode).
  * @param desc - the device descriptor
  * @return 0 in case of success, negative error code otherwise
@@ -5142,6 +5013,207 @@ static int adin1110_phy_mdio_read(void *ctx, uint8_t hw_addr, uint32_t reg_addr,
 {
 	return adin1110_mdio_read_c45(ctx, hw_addr, reg_addr >> 16,
 				      reg_addr & 0xFFFF, data);
+}
+
+/**
+ * @brief ADIN2111: forward unknown-destination frames from a port to the other port.
+ * @param desc - the device descriptor
+ * @param port - the source port
+ * @param enable - true to forward, false to drop
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin2111_set_port_forward_mode(struct adin1110_desc *desc,
+				 enum adin2111_port port, bool enable)
+{
+	struct adin1110_mac_forward_mode mode = {0};
+	uint32_t mask;
+	int ret;
+
+	if (!desc || (port != ADIN2111_PORT_1 && port != ADIN2111_PORT_2))
+		return -EINVAL;
+
+	if (desc->chip_type != ADIN2111)
+		return -ENOTSUP;
+
+	if (port == ADIN2111_PORT_1) {
+		mode.P1_FWD_UNK_TO_P2 = enable;
+		mask = ADIN2111_P1_FWD_UNK2P2_MASK;
+	} else {
+		mode.P2_FWD_UNK_TO_P1 = enable;
+		mask = ADIN2111_P2_FWD_UNK2P1_MASK;
+	}
+
+	ret = adin1110_mac_prepare(desc);
+	if (ret)
+		return ret;
+
+	ret = adin1110_mac_set_forward_mode(desc->mac_desc, mode, mask);
+	adin1110_access_end(desc);
+
+	return ret;
+}
+
+/**
+ * @brief ADIN2111: read whether unknown-destination frames are forwarded from a port.
+ * @param desc - the device descriptor
+ * @param port - the source port
+ * @param enable - the forwarding state
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin2111_get_port_forward_mode(struct adin1110_desc *desc,
+				 enum adin2111_port port, bool *enable)
+{
+	struct adin1110_mac_forward_mode mode = {0};
+	int ret;
+
+	if (!desc || !enable || (port != ADIN2111_PORT_1 && port != ADIN2111_PORT_2))
+		return -EINVAL;
+
+	if (desc->chip_type != ADIN2111)
+		return -ENOTSUP;
+
+	ret = adin1110_mac_prepare(desc);
+	if (ret)
+		return ret;
+
+	ret = adin1110_mac_get_forward_mode(desc->mac_desc, &mode);
+	adin1110_access_end(desc);
+	if (ret)
+		return ret;
+
+	*enable = port == ADIN2111_PORT_1 ? mode.P1_FWD_UNK_TO_P2 :
+		mode.P2_FWD_UNK_TO_P1;
+
+	return 0;
+}
+
+/**
+ * @brief ADIN2111 flood in OA mode: one oa_tc6 frame per port. Only the
+ *        port 2 copy reports TX done, so the frame gets a single one.
+ * @param desc - the device descriptor
+ * @param eth_buff - the frame to be transmitted.
+ * @param egress_capt - TTSCx register pair for the egress time stamp
+ * @return 0 in case of success, -ENOBUFS if both copies do not fit, negative
+ *         error code otherwise
+ */
+#if defined(CONFIG_OA_TC6)
+static int adin2111_oa_flood(struct adin1110_desc *desc,
+			     struct adin1110_eth_buff *eth_buff,
+			     enum adin1110_mac_egress_capture egress_capt)
+{
+	struct oa_tc6_queue *q = &desc->oa_desc->tx_q[0];
+	uint32_t head = desc->oa_tx_q.head;
+	int ret;
+
+	/* Both copies or none, so a retry does not send port 1 twice */
+	if (adin1110_queue_available(&desc->oa_tx_q) < 2 ||
+	    q->pool_size - q->count < 2)
+		return -ENOBUFS;
+
+	ret = adin1110_oa_write_frame(desc, 0, eth_buff, egress_capt, false);
+	/* A poll that failed after queuing the frame is retried by the next poll */
+	if (ret && desc->oa_tx_q.head == head)
+		return ret;
+
+	return adin1110_oa_write_frame(desc, 1, eth_buff, egress_capt, true);
+}
+#endif
+
+/**
+ * @brief ADIN2111 flood in blocking Generic SPI mode: the frame is written
+ *        to each port's TX FIFO in turn.
+ * @param desc - the device descriptor
+ * @param eth_buff - the frame to be transmitted.
+ * @param egress_capt - TTSCx register pair for the egress time stamp
+ * @return 0 in case of success, -ENOBUFS if both copies do not fit, negative
+ *         error code otherwise
+ */
+static int adin2111_std_spi_flood(struct adin1110_desc *desc,
+				  struct adin1110_eth_buff *eth_buff,
+				  enum adin1110_mac_egress_capture egress_capt)
+{
+	uint32_t padded_len;
+	uint32_t tx_space;
+	int ret;
+
+	/* Same length as adin1110_write_fifo_egress() writes */
+	padded_len = adin1110_tx_fsize(desc, eth_buff->len);
+
+	ret = adin1110_reg_read(desc, ADIN1110_TX_SPACE_REG, &tx_space);
+	if (ret)
+		return ret;
+
+	/* Both copies or none, so a retry does not send port 1 twice */
+	if (tx_space < 2 * ADIN1110_FRAME_HEADER_LEN ||
+	    padded_len > tx_space - 2 * ADIN1110_FRAME_HEADER_LEN)
+		return -ENOBUFS;
+
+	ret = adin1110_write_fifo_egress(desc, 0, eth_buff, egress_capt);
+	if (ret)
+		return ret;
+
+	return adin1110_write_fifo_egress(desc, 1, eth_buff, egress_capt);
+}
+
+/**
+ * @brief ADIN2111: send a frame to one port, the port its destination MAC was
+ *        last received on, or both, in any SPI mode. A flooded frame is
+ *        reported by a single TX done: in Generic SPI async mode the same
+ *        TX frame is written to port 1, then port 2, in OA mode as two oa_tc6
+ *        frames of which only the second reports.
+ * @param desc - the device descriptor
+ * @param port - the destination port(s). AUTO floods multicast frames and
+ *              unknown destinations.
+ * @param eth_buff - the frame to be transmitted.
+ * @param egress_capt - TTSCx register pair, ADIN1110_MAC_EGRESS_CAPTURE_NONE
+ *                      for none
+ * @return 0 in case of success, -ENOBUFS if the TX queue or FIFO lacks space
+ *         for the frame (or both copies of a flooded one), negative error
+ *         code otherwise
+ */
+int adin2111_submit_tx_frame(struct adin1110_desc *desc,
+			     enum adin2111_tx_port port,
+			     struct adin1110_eth_buff *eth_buff,
+			     enum adin1110_mac_egress_capture egress_capt)
+{
+	uint32_t dest_port = 0;
+	bool flood = false;
+	int ret;
+
+	if (!desc || !eth_buff || port > ADIN2111_TX_PORT_FLOOD ||
+	    egress_capt > ADIN1110_MAC_EGRESS_CAPTURE_C)
+		return -EINVAL;
+
+	if (desc->chip_type != ADIN2111)
+		return -ENOTSUP;
+
+	if (port == ADIN2111_TX_PORT_1 || port == ADIN2111_TX_PORT_2){
+		dest_port = port;
+	} else if (port == ADIN2111_TX_PORT_FLOOD || (eth_buff->mac_dest[0] & 1) ||
+		 adin2111_fwd_lookup(desc, eth_buff->mac_dest, &dest_port)) {
+		flood = true;	
+	}
+
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
+	if (!desc->oa_tc6_spi && desc->std_spi_async)
+		ret = adin1110_std_spi_write_fifo_async(desc, dest_port, eth_buff,
+							egress_capt, flood);
+	else if (!flood)
+		ret = adin1110_write_fifo_egress(desc, dest_port, eth_buff, egress_capt);
+#if defined(CONFIG_OA_TC6)
+	else if (desc->oa_tc6_spi)
+		ret = adin2111_oa_flood(desc, eth_buff, egress_capt);
+#endif
+	else
+		ret = adin2111_std_spi_flood(desc, eth_buff, egress_capt);
+
+	adin1110_record_error(desc, ret);
+	adin1110_access_end(desc);
+
+	return ret;
 }
 
 /**
