@@ -1,4 +1,6 @@
 no_os_sources_ifdef(CONFIG_ADIN1110 ${CMAKE_CURRENT_SOURCE_DIR}/adin1110/adin1110.c)
+no_os_sources_ifdef(CONFIG_ADIN1110 ${CMAKE_CURRENT_SOURCE_DIR}/adin1110/adin1110_mac.c)
+no_os_sources_ifdef(CONFIG_ADIN1110 ${CMAKE_CURRENT_SOURCE_DIR}/adin1110/adin1110_phy.c)
 target_include_directories(no-os PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/adin1110)
 
 no_os_sources_ifdef(CONFIG_ADIN1320 ${CMAKE_CURRENT_SOURCE_DIR}/adin1320/adin1320.c)

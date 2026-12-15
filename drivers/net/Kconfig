@@ -9,6 +9,7 @@ if NET
 config ADIN1110
     depends on SPI
     select GPIO
+    select IRQ
     select OA_TC6 if CAPI_SPI && CAPI_TIME && CAPI_MUTEX
     bool "Enable the ADIN1110 driver"
     default n
