@@ -135,8 +135,14 @@ static int stm32_capi_dma_init(struct capi_dma_handle **handle,
 	return 0;
 }
 
+static int stm32_capi_dma_deinit_chan(struct capi_dma_chan *chan);
+
 /**
  * @brief Deinitialize the STM32 DMA controller.
+ *
+ * Any channel still open is closed here, so the channel pointers the caller
+ * holds are invalid once this returns.
+ *
  * @param handle - Pointer to the DMA handle to deinitialize.
  * @return 0 on success, negative error code otherwise.
  */
@@ -151,17 +157,20 @@ static int stm32_capi_dma_deinit(struct capi_dma_handle *handle)
 	dma_priv = handle->priv;
 
 	if (dma_priv) {
-		for (i = 0; i < dma_priv->num_chans; i++) {
-			if (dma_priv->chan_privs[i]) {
-
-				if (dma_priv->chan_privs[i]->hdma.Instance)
-					HAL_DMA_DeInit(&dma_priv->chan_privs[i]->hdma);
-				if (handle->init_allocated)
-					capi_free(dma_priv->chan_privs[i]);
-			}
+		/*
+		 * init_chan() allocates the channel and its private data
+		 * whoever owns the handle, so release them through the same
+		 * path as an explicit deinit_chan().
+		 */
+		for (i = 0; dma_priv->chan_privs && i < dma_priv->num_chans; i++) {
+			if (dma_priv->chan_privs[i])
+				stm32_capi_dma_deinit_chan(
+					dma_priv->chan_privs[i]->capi_chan);
 		}
-		if (handle->init_allocated)
-			capi_free(dma_priv->chan_privs);
+
+		/* init() allocates the array even for a caller-owned handle. */
+		capi_free(dma_priv->chan_privs);
+		dma_priv->chan_privs = NULL;
 	}
 
 	memset(chan_priv_map, 0, sizeof(chan_priv_map));
