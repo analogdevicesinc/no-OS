@@ -4115,6 +4115,197 @@ int adin1110_clear_fifo(struct adin1110_desc *desc,
 	return ret;
 }
 
+/**
+ * @brief Enable the RX and TX time stamps in the given format.
+ * @param desc - the device descriptor
+ * @param format - the time stamp format
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_ts_enable(struct adin1110_desc *desc,
+		enum adin1110_mac_ts_format format)
+{
+	int ret = adin1110_mac_prepare(desc);
+
+	if (ret)
+		return ret;
+	ret = adin1110_mac_ts_enable(desc->mac_desc, format);
+	if (!ret) {
+		/* From now on RX frames carry a time stamp of this width */
+		desc->std_spi.ts_expect = format != ADIN1110_MAC_TS_FORMAT_NONE;
+		if (desc->std_spi.ts_expect)
+			desc->std_spi.ts_width = format == ADIN1110_MAC_TS_FORMAT_64B_1588 ?
+						 ADIN1110_RX_TS_MAX_LEN : 4;
+#if defined(CONFIG_OA_TC6)
+		/* Where oa_tc6 finds the frame for its software FCS check */
+		if (desc->oa_tc6_spi)
+			desc->oa_desc->rx_ts_len = desc->std_spi.ts_expect ?
+						   desc->std_spi.ts_width : 0;
+#endif
+	}
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Clear the time stamp capture registers.
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_ts_clear(struct adin1110_desc *desc)
+{
+	int ret = adin1110_mac_prepare(desc);
+
+	if (ret)
+		return ret;
+	ret = adin1110_mac_ts_clear(desc->mac_desc);
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Start the time stamp timer.
+ * @param desc - the device descriptor
+ * @param config - the timer configuration
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_ts_timer_start(struct adin1110_desc *desc,
+		struct adin1110_mac_ts_timer_cfg *config)
+{
+	int ret = adin1110_mac_prepare(desc);
+
+	if (ret)
+		return ret;
+	ret = adin1110_mac_ts_timer_start(desc->mac_desc, config);
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Stop the time stamp timer.
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_ts_timer_stop(struct adin1110_desc *desc)
+{
+	int ret = adin1110_mac_prepare(desc);
+
+	if (ret)
+		return ret;
+	ret = adin1110_mac_ts_timer_stop(desc->mac_desc);
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Set the time stamp timer to an absolute time.
+ * @param desc - the device descriptor
+ * @param seconds - the seconds part
+ * @param nanoseconds - the nanoseconds part
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_ts_set_timer_abs(struct adin1110_desc *desc,
+		uint32_t seconds, uint32_t nanoseconds)
+{
+	int ret = adin1110_mac_prepare(desc);
+
+	if (ret)
+		return ret;
+	ret = adin1110_mac_ts_set_timer_abs(desc->mac_desc, seconds, nanoseconds);
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Adjust the time stamp timer from a clock sync measurement.
+ * @param desc - the device descriptor
+ * @param error - the measured clock error
+ * @param reference_diff - the reference clock difference
+ * @param local_diff - the local clock difference
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_ts_sync_clock(struct adin1110_desc *desc,
+		int64_t error, uint64_t reference_diff, uint64_t local_diff)
+{
+	int ret = adin1110_mac_prepare(desc);
+
+	if (ret)
+		return ret;
+	ret = adin1110_mac_ts_sync_clock(desc->mac_desc, error,
+			reference_diff, local_diff);
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Read the external capture time stamp.
+ * @param desc - the device descriptor
+ * @param timestamp - the time stamp
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_ts_get_ext_capt_timestamp(struct adin1110_desc *desc,
+		struct adin1110_mac_ts_timespec *timestamp)
+{
+	int ret;
+
+	/* The ADIN2111 has no TS_CAPT input */
+	if (desc && desc->chip_type != ADIN1110)
+		return -ENOTSUP;
+
+	ret = adin1110_mac_prepare(desc);
+	if (ret)
+		return ret;
+
+	ret = adin1110_mac_ts_get_ext_capt_timestamp(desc->mac_desc, timestamp);
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Read the egress time stamp of a capture register pair.
+ * @param desc - the device descriptor
+ * @param capture - the TTSCx register pair
+ * @param timestamp - the time stamp
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_ts_get_egress_timestamp(struct adin1110_desc *desc,
+		enum adin1110_mac_egress_capture capture,
+		struct adin1110_mac_ts_timespec *timestamp)
+{
+	int ret = adin1110_mac_prepare(desc);
+
+	if (ret)
+		return ret;
+	ret = adin1110_mac_ts_get_egress_timestamp(desc->mac_desc, capture, timestamp);
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Convert a raw time stamp to seconds and nanoseconds.
+ * @param low - the low part of the raw time stamp
+ * @param high - the high part of the raw time stamp
+ * @param format - the time stamp format
+ * @param timestamp - the converted time stamp
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_ts_convert(uint32_t low, uint32_t high,
+		enum adin1110_mac_ts_format format,
+		struct adin1110_mac_ts_timespec *timestamp)
+{
+	return adin1110_mac_ts_convert(low, high, format, timestamp);
+}
+
+/**
+ * @brief Subtract two time stamps.
+ * @param ts_val_a - the first time stamp
+ * @param ts_val_b - the second time stamp
+ * @return the difference between the two time stamps
+ */
+int64_t adin1110_ts_subtract(struct adin1110_mac_ts_timespec *ts_val_a,
+		struct adin1110_mac_ts_timespec *ts_val_b)
+{
+	return adin1110_mac_ts_subtract(ts_val_a, ts_val_b);
+}
 
 /**
  * @brief Get the PHY out of software reset.

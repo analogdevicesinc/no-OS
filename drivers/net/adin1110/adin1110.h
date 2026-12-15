@@ -804,6 +804,72 @@ int adin1110_link_state(struct adin1110_desc *, uint32_t *);
 /* Set a port in promiscuous mode. All MAC filters are dropped */
 int adin1110_set_promisc(struct adin1110_desc *, uint32_t, bool);
 
+/* Read a port's promiscuous mode setting. */
+int adin1110_get_promisc(struct adin1110_desc *, uint32_t, bool *);
+
+/* Read a port's MAC statistics counters. */
+int adin1110_get_stat_counters(struct adin1110_desc *, uint32_t,
+			       struct adin1110_mac_stat_counter *);
+
+/* Set CONFIG0.SYNC to signal that the MAC configuration is complete. Required after init and reset. */
+int adin1110_sync_config(struct adin1110_desc *);
+
+/* Set the OPEN Alliance chunk payload size. */
+int adin1110_set_chunk_size(struct adin1110_desc *, enum adin1110_mac_oa_cps);
+
+/* Read the OPEN Alliance chunk payload size. */
+int adin1110_get_chunk_size(struct adin1110_desc *, enum adin1110_mac_oa_cps *);
+
+/* Enable or disable cut-through forwarding for TX, RX and, on ADIN2111, port to port. */
+int adin1110_set_cut_through_mode(struct adin1110_desc *, bool, bool, bool);
+
+/* Read the cut-through forwarding settings. */
+int adin1110_get_cut_through_mode(struct adin1110_desc *, bool *, bool *, bool *);
+
+/* Set the MAC FIFO sizes. The combined allocation must not exceed 28 KB. */
+int adin1110_set_fifo_size(struct adin1110_desc *, struct adin1110_mac_fifo_size);
+
+/* Read the MAC FIFO sizes. */
+int adin1110_get_fifo_size(struct adin1110_desc *, struct adin1110_mac_fifo_size *);
+
+/* Clear the MAC FIFOs. */
+int adin1110_clear_fifo(struct adin1110_desc *, enum adin1110_mac_fifo_clr_mode);
+
+/* Enable RX and TX time stamps in the given format. */
+int adin1110_ts_enable(struct adin1110_desc *, enum adin1110_mac_ts_format);
+
+/* Clear the time stamp capture registers. */
+int adin1110_ts_clear(struct adin1110_desc *);
+
+/* Start the time stamp timer. */
+int adin1110_ts_timer_start(struct adin1110_desc *,
+		struct adin1110_mac_ts_timer_cfg *);
+
+/* Stop the time stamp timer. */
+int adin1110_ts_timer_stop(struct adin1110_desc *);
+
+/* Set the time stamp timer to an absolute time. */
+int adin1110_ts_set_timer_abs(struct adin1110_desc *, uint32_t, uint32_t);
+
+/* Sync the time stamp clock from a clock measurement. */
+int adin1110_ts_sync_clock(struct adin1110_desc *, int64_t, uint64_t, uint64_t);
+
+/* Read the egress time stamp of a TTSCx register pair. */
+int adin1110_ts_get_egress_timestamp(struct adin1110_desc *,
+		enum adin1110_mac_egress_capture, struct adin1110_mac_ts_timespec *);
+
+/* Read the external capture time stamp. */
+int adin1110_ts_get_ext_capt_timestamp(struct adin1110_desc *,
+		struct adin1110_mac_ts_timespec *);
+
+/* Convert a raw time stamp to seconds and nanoseconds. */
+int adin1110_ts_convert(uint32_t, uint32_t, enum adin1110_mac_ts_format,
+		struct adin1110_mac_ts_timespec *);
+
+/* Subtract two time stamps. */
+int64_t adin1110_ts_subtract(struct adin1110_mac_ts_timespec *,
+		struct adin1110_mac_ts_timespec *);
+
 /*
  * Set a MAC filter. The frames with destination MAC addresses matching this will be
  * forwarded to the host.
