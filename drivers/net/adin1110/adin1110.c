@@ -3749,6 +3749,374 @@ int adin1110_set_promisc(struct adin1110_desc *desc, uint32_t port,
 }
 
 /**
+ * @brief Read a port's promiscuous mode setting.
+ * @param desc - the device descriptor
+ * @param port - the port to check
+ * @param promisc - true if frames with unknown destination go to the host
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_get_promisc(struct adin1110_desc *desc, uint32_t port,
+			 bool *promisc)
+{
+	uint32_t reg_val;
+	int ret;
+
+	if (!desc || !promisc || port >= driver_data[desc->chip_type].num_ports)
+		return -EINVAL;
+
+	ret = adin1110_reg_read(desc, ADIN1110_CONFIG2_REG, &reg_val);
+	if (ret)
+		return ret;
+
+	*promisc = reg_val & (port ? ADIN2111_P2_FWD_UNK2HOST_MASK :
+			      ADIN1110_FWD_UNK2HOST_MASK);
+
+	return 0;
+}
+
+/**
+ * @brief Read a port's MAC RX/TX frame, error and drop counters.
+ * @param desc - the device descriptor
+ * @param port - the port to read
+ * @param stat - the counters
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_get_stat_counters(struct adin1110_desc *desc, uint32_t port,
+			       struct adin1110_mac_stat_counter *stat)
+{
+	int ret;
+
+	if (!desc || !desc->mac_desc || !stat)
+		return -EINVAL;
+
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
+	if (!desc->oa_tc6_spi) {
+		ret = adin1110_std_spi_bus_wait(desc);
+		if (ret)
+			goto out;
+	}
+
+	ret = adin1110_mac_get_stat_counters(desc->mac_desc, port, stat);
+out:
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Set CONFIG0.SYNC, telling the MAC its configuration is complete.
+ *        Call it after adin1110_init() and the configuration that must come
+ *        before SYNC (adin1110_ts_enable(), adin1110_set_fifo_size(),
+ *        adin1110_set_cut_through_mode(), ...), and again after a reset.
+ *        Generic SPI frames are not sent or received until it is called.
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_sync_config(struct adin1110_desc *desc)
+{
+	int ret;
+
+	if (!desc || !desc->mac_desc)
+		return -EINVAL;
+
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
+	if (!desc->oa_tc6_spi) {
+		ret = adin1110_std_spi_bus_wait(desc);
+		if (ret)
+			goto out;
+	}
+
+	ret = adin1110_mac_sync_config(desc->mac_desc);
+	if (!ret)
+		desc->config_sync = true;
+
+out:
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Begin a MAC register access, waiting for any Standard SPI burst to
+ *        finish. On success the access must be released with adin1110_access_end().
+ * @param desc - the device descriptor
+ * @return 0 in case of success, negative error code otherwise
+ */
+static int adin1110_mac_prepare(struct adin1110_desc *desc)
+{
+	int ret;
+
+	if (!desc || !desc->mac_desc)
+		return -EINVAL;
+
+	ret = adin1110_access_begin(desc);
+	if (ret)
+		return ret;
+
+	if (!desc->oa_tc6_spi) {
+		ret = adin1110_std_spi_bus_wait(desc);
+		if (ret) {
+			adin1110_access_end(desc);
+			return ret;
+		}
+	}
+
+	return 0;
+}
+
+/**
+ * @brief Set the OPEN Alliance chunk size of the MAC.
+ * @param desc - the device descriptor
+ * @param cps - the chunk payload size
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_set_chunk_size(struct adin1110_desc *desc,
+		enum adin1110_mac_oa_cps cps)
+{
+	int ret = adin1110_mac_prepare(desc);
+
+	if (ret)
+		return ret;
+
+	ret = adin1110_mac_set_chunk_size(desc->mac_desc, cps);
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Read the OPEN Alliance chunk size of the MAC.
+ * @param desc - the device descriptor
+ * @param cps - the chunk payload size
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_get_chunk_size(struct adin1110_desc *desc,
+		enum adin1110_mac_oa_cps *cps)
+{
+	int ret = adin1110_mac_prepare(desc);
+
+	if (ret)
+		return ret;
+
+	ret = adin1110_mac_get_chunk_size(desc->mac_desc, cps);
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Enable or disable cut-through forwarding for TX, RX and, on ADIN2111,
+ *        port to port.
+ * @param desc - the device descriptor
+ * @param tx_cte - cut-through on TX
+ * @param rx_cte - cut-through on RX
+ * @param p2p_cte - port to port cut-through, ADIN2111 only
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_set_cut_through_mode(struct adin1110_desc *desc,
+		bool tx_cte, bool rx_cte, bool p2p_cte)
+{
+	int ret;
+
+	ret = adin1110_mac_prepare(desc);
+	if (ret)
+		return ret;
+
+	ret = adin1110_mac_set_cut_through_mode(desc->mac_desc, tx_cte, rx_cte);
+	if (!ret && desc->chip_type == ADIN2111) {
+		ret = adin1110_reg_update(desc, ADIN1110_CONFIG2_REG,
+					  ADIN2111_PORT_CUT_THRU_EN,
+					  p2p_cte ? ADIN2111_PORT_CUT_THRU_EN : 0);
+	}
+
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Read the cut-through forwarding settings.
+ * @param desc - the device descriptor
+ * @param tx_cte - cut-through on TX
+ * @param rx_cte - cut-through on RX
+ * @param p2p_cte - port to port cut-through, ADIN2111 only
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_get_cut_through_mode(struct adin1110_desc *desc,
+		bool *tx_cte, bool *rx_cte, bool *p2p_cte)
+{
+	uint32_t value;
+	int ret;
+
+	if (!desc || !tx_cte || !rx_cte || (desc->chip_type == ADIN2111 && !p2p_cte))
+		return -EINVAL;
+
+	ret = adin1110_mac_prepare(desc);
+	if (ret)
+		return ret;
+    
+	if (!tx_cte || !rx_cte || (desc->chip_type == ADIN2111 && !p2p_cte)) {
+		ret = -EINVAL;
+		goto out;
+	}
+    
+	if (desc->chip_type == ADIN1110) {
+		/* Get txcte and rxcte */
+		ret = adin1110_mac_get_cut_through_mode(desc->mac_desc, tx_cte, rx_cte);
+	} else {
+		/* Get txcte and rxcte */
+		ret = adin1110_mac_get_cut_through_mode(desc->mac_desc, tx_cte, rx_cte);
+		if (ret)
+			goto out;
+
+		/* Get p2pcte */
+		ret = adin1110_reg_read(desc, ADIN1110_CONFIG2_REG, &value);
+		if (ret)
+			goto out;
+
+		*p2p_cte = (value & ADIN2111_PORT_CUT_THRU_EN) != 0;
+
+	}
+
+out:
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Set the MAC FIFO sizes. The total must fit in ADIN1110_FIFO_MAX_SIZE_KB.
+ * @param desc - the device descriptor
+ * @param sizes - the FIFO sizes
+ * @return 0 in case of success, -ERANGE if a size or the total is out of range,
+ *         negative error code otherwise
+ */
+int adin1110_set_fifo_size(struct adin1110_desc *desc,
+		struct adin1110_mac_fifo_size sizes)
+{
+	const uint32_t masks[ADIN1110_FIFO_SIZE_FIELD_COUNT] = {
+		ADIN1110_FIFO_HTX_SIZE_MASK,
+		ADIN1110_FIFO_P1_RX_LO_SIZE_MASK,
+		ADIN1110_FIFO_P1_RX_HI_SIZE_MASK,
+		ADIN2111_FIFO_P2_RX_LO_SIZE_MASK,
+		ADIN2111_FIFO_P2_RX_HI_SIZE_MASK,
+		ADIN2111_FIFO_P1_TX_SIZE_MASK,
+		ADIN2111_FIFO_P2_TX_SIZE_MASK,
+	};
+	uint32_t encoded[ADIN1110_FIFO_SIZE_FIELD_COUNT] = {0};
+	uint32_t total_size = 0;
+	uint32_t value = 0;
+	uint32_t index;
+	int ret;
+
+	if (!desc || (desc->chip_type != ADIN1110 && desc->chip_type != ADIN2111))
+		return -EINVAL;
+
+	if (desc->chip_type == ADIN2111) {
+		encoded[0] = sizes.htx_size;
+		encoded[1] = sizes.p1_rx_lo_size;
+		encoded[2] = sizes.p1_rx_hi_size;
+		encoded[3] = sizes.p2_rx_lo_size;
+		encoded[4] = sizes.p2_rx_hi_size;
+		encoded[5] = sizes.p1_tx_size;
+		encoded[6] = sizes.p2_tx_size;
+	} else {
+		encoded[0] = sizes.tx_size;
+		encoded[1] = sizes.rx_lo_size;
+		encoded[2] = sizes.rx_hi_size;
+	}
+
+	for (index = 0; index < ADIN1110_FIFO_SIZE_FIELD_COUNT; index++) {
+		if (encoded[index] > ADIN1110_MAC_HTX_FIFO_SIZE_16K)
+			return -ERANGE;
+		total_size += ADIN1110_FIFO_SIZE_UNIT_KB * encoded[index];
+		value |= no_os_field_prep(masks[index], encoded[index]);
+	}
+
+	if (total_size > ADIN1110_FIFO_MAX_SIZE_KB)
+		return -ERANGE;
+
+	ret = adin1110_mac_prepare(desc);
+	if (ret)
+		return ret;
+
+	ret = adin1110_mac_set_fifo_size(desc->mac_desc, value);
+	adin1110_access_end(desc);
+	return ret;
+}
+
+/**
+ * @brief Read the MAC FIFO sizes.
+ * @param desc - the device descriptor
+ * @param sizes - the FIFO sizes
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_get_fifo_size(struct adin1110_desc *desc,
+		struct adin1110_mac_fifo_size *sizes)
+{
+	uint32_t value;
+	int ret;
+
+	if (!desc || !sizes ||
+	    (desc->chip_type != ADIN1110 && desc->chip_type != ADIN2111))
+		return -EINVAL;
+
+	ret = adin1110_mac_prepare(desc);
+	if (ret)
+		return ret;
+
+	ret = adin1110_mac_get_fifo_size(desc->mac_desc, &value);
+	adin1110_access_end(desc);
+	if (ret)
+		return ret;
+
+	if (desc->chip_type == ADIN2111) {
+		sizes->htx_size = (enum adin1110_mac_htx_fifo_size)
+			no_os_field_get(ADIN1110_FIFO_HTX_SIZE_MASK, value);
+		sizes->p1_rx_lo_size = (enum adin1110_mac_rx_fifo_size)
+			no_os_field_get(ADIN1110_FIFO_P1_RX_LO_SIZE_MASK, value);
+		sizes->p1_rx_hi_size = (enum adin1110_mac_rx_fifo_size)
+			no_os_field_get(ADIN1110_FIFO_P1_RX_HI_SIZE_MASK, value);
+		sizes->p2_rx_lo_size = (enum adin1110_mac_rx_fifo_size)
+			no_os_field_get(ADIN2111_FIFO_P2_RX_LO_SIZE_MASK, value);
+		sizes->p2_rx_hi_size = (enum adin1110_mac_rx_fifo_size)
+			no_os_field_get(ADIN2111_FIFO_P2_RX_HI_SIZE_MASK, value);
+		sizes->p1_tx_size = (enum adin1110_mac_ptx_fifo_size)
+			no_os_field_get(ADIN2111_FIFO_P1_TX_SIZE_MASK, value);
+		sizes->p2_tx_size = (enum adin1110_mac_ptx_fifo_size)
+			no_os_field_get(ADIN2111_FIFO_P2_TX_SIZE_MASK, value);
+	} else {
+		sizes->tx_size = (enum adin1110_mac_htx_fifo_size)
+			no_os_field_get(ADIN1110_FIFO_HTX_SIZE_MASK, value);
+		sizes->rx_lo_size = (enum adin1110_mac_rx_fifo_size)
+			no_os_field_get(ADIN1110_FIFO_P1_RX_LO_SIZE_MASK, value);
+		sizes->rx_hi_size = (enum adin1110_mac_rx_fifo_size)
+			no_os_field_get(ADIN1110_FIFO_P1_RX_HI_SIZE_MASK, value);
+	}
+	return 0;
+}
+
+/**
+ * @brief Clear the MAC FIFOs.
+ * @param desc - the device descriptor
+ * @param mode - the FIFOs to clear
+ * @return 0 in case of success, negative error code otherwise
+ */
+int adin1110_clear_fifo(struct adin1110_desc *desc,
+		enum adin1110_mac_fifo_clr_mode mode)
+{
+	int ret = adin1110_mac_prepare(desc);
+
+	if (ret)
+		return ret;
+
+	ret = adin1110_mac_clear_fifo(desc->mac_desc, mode);
+	adin1110_access_end(desc);
+	return ret;
+}
+
+
+/**
  * @brief Get the PHY out of software reset.
  * @param desc - the device descriptor
  * @return 0 in case of success, negative error code otherwise
