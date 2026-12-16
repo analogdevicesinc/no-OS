@@ -698,7 +698,6 @@ int ltm4686_iio_remove(struct ltm4686_iio_desc *iio_desc)
 	if (!iio_desc)
 		return -ENODEV;
 
-	no_os_free(iio_desc->iio_dev->channels);
 	ltm4686_remove(iio_desc->ltm4686_dev);
 	no_os_free(iio_desc);
 
