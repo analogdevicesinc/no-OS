@@ -871,7 +871,6 @@ int lt7182s_iio_remove(struct lt7182s_iio_desc *iio_desc)
 	if (!iio_desc)
 		return -ENODEV;
 
-	no_os_free(iio_desc->iio_dev->channels);
 	lt7182s_remove(iio_desc->lt7182s_dev);
 	no_os_free(iio_desc);
 
