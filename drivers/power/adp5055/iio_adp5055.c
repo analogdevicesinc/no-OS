@@ -1378,7 +1378,6 @@ int adp5055_iio_remove(struct adp5055_iio_desc *iio_desc)
 	if (!iio_desc)
 		return -ENODEV;
 
-	no_os_free(iio_desc->iio_dev->channels);
 	adp5055_remove(iio_desc->adp5055_desc);
 	no_os_free(iio_desc);
 
