@@ -779,7 +779,6 @@ int ltp8800_iio_remove(struct ltp8800_iio_desc *iio_desc)
 	if (!iio_desc)
 		return -ENODEV;
 
-	no_os_free(iio_desc->iio_dev->channels);
 	ltp8800_remove(iio_desc->ltp8800_dev);
 	no_os_free(iio_desc);
 
