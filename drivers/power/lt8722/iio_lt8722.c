@@ -1865,7 +1865,6 @@ int lt8722_iio_remove(struct lt8722_iio_dev *desc)
 	if (!desc)
 		return -ENODEV;
 
-	no_os_free(desc->iio_dev->channels);
 	lt8722_remove(desc->lt8722_dev);
 	no_os_free(desc);
 
