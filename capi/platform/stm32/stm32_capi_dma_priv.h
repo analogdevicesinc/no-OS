@@ -53,6 +53,8 @@ struct stm32_dma_chan_priv {
 	size_t length;
 	/** Transfer completed flag */
 	volatile bool completed;
+	/** Stream is enabled and a transfer is in flight */
+	volatile bool running;
 	/** Back-reference to the CAPI channel */
 	struct capi_dma_chan *capi_chan;
 };
