@@ -498,10 +498,21 @@ extern const struct capi_uart_config uart_async_config;
  *                        DMA_ERR_TRANSFER are the codes, and
  *                        DMA_FIFO_XFER_EXTRA_INIT configures a channel with
  *                        its FIFO enabled. Gates the FIFO_ERR case.
+ *
+ *   DMA_HAS_BUSY_CHAN - the platform provides an interrupt-driven channel the
+ *                       BUSY case can use: DMA_IRQ_CHAN_ID,
+ *                       DMA_IRQ_XFER_EXTRA_INIT (a DMA_XFER_EXTRA_TYPE
+ *                       initializer for that channel) and DMA_IRQ_MASK(),
+ *                       which masks its interrupt line so a finished
+ *                       transfer is never reported to the driver.
  */
 #ifndef DMA_HAS_ERR_INJECT
 #define DMA_HAS_ERR_INJECT	0
 #endif /* DMA_HAS_ERR_INJECT */
+
+#ifndef DMA_HAS_BUSY_CHAN
+#define DMA_HAS_BUSY_CHAN	0
+#endif /* DMA_HAS_BUSY_CHAN */
 
 /*
  *   DMA_HAS_STALL_CHAN - the platform provides an interrupt-driven channel
