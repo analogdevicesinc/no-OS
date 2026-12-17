@@ -28,9 +28,17 @@ static const unsigned int ad74416h_debounce_map[AD74416H_DIN_DEBOUNCE_LEN] = {
 	10000, 13000, 18000, 24000, 32000, 42000, 56000, 75000,
 };
 
-/** The ADC conversion rates */
-static const uint32_t conv_rate_ad74416h[] = {
-	10, 20, 1200, 4800, 9600, 19200, 200,
+/** The ADC sampling rates in SPS, indexed by the CONV_RATE register value */
+static const uint16_t conv_rate_sps[] = {
+	[AD74416H_10SPS_50_60HZ_HART_REJECTION] = 10,
+	[AD74416H_20SPS_50_60HZ_REJECTION] = 20,
+	[AD74416H_20SPS_50_60HZ_HART_REJECTION] = 20,
+	[AD74416H_200SPS_HART_REJECTION] = 200,
+	[AD74416H_200SPS_SIGN_HART_REJECTION] = 200,
+	[AD74416H_1K2SPS] = 1200,
+	[AD74416H_1K2SPS_HART_REJECTION] = 1200,
+	[AD74416H_4K8SPS] = 4800,
+	[AD74416H_9K6SPS] = 9600,
 };
 
 /**
@@ -486,10 +494,10 @@ int ad74416h_get_adc_single(struct ad74416h_desc *desc, uint32_t ch,
 	if (ret)
 		return ret;
 
-	if (rate >= NO_OS_ARRAY_SIZE(conv_rate_ad74416h))
+	if (rate >= NO_OS_ARRAY_SIZE(conv_rate_sps) || !conv_rate_sps[rate])
 		return -EINVAL;
 
-	delay = AD74116H_CONV_TIME_US / conv_rate_ad74416h[rate];
+	delay = AD74116H_CONV_TIME_US / conv_rate_sps[rate];
 
 	no_os_udelay(delay * nb_active_channels);
 
