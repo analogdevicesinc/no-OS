@@ -36,6 +36,8 @@
  *               live id reports -EBUSY and an out-of-range id reports -EINVAL.
  *   DEINIT_OPEN - deinit with a channel still open releases it (heap use is
  *               flat across cycles) and the controller can be brought back up.
+ *   MAX_CHANS - a config with more channels than the backend can report is
+ *               rejected with -EINVAL; one at the limit is accepted.
  *   ASYNC     - IRQ-delivered completion via a registered callback (only on
  *               platforms whose backend has an IRQ completion path).
  *
@@ -685,6 +687,41 @@ static int dma_lifecycle(void)
 	return 0;
 }
 
+#ifdef DMA_MAX_CHANS
+/**
+ * @brief The controller refuses more channels than it can report.
+ *
+ * A config with one channel more than DMA_MAX_CHANS must be rejected with
+ * -EINVAL and leave nothing behind, while a config at the limit is accepted.
+ */
+static int dma_max_chans(void)
+{
+	struct capi_dma_config cfg = dma_config;
+	struct capi_dma_handle *dma = NULL;
+	struct capi_dma_chan *chan = NULL;	/* unused; keeps CLEANUP uniform */
+	struct capi_dma_chan *chan_dup = NULL;	/* unused; keeps CLEANUP uniform */
+	uint8_t *src = NULL;			/* unused; keeps CLEANUP uniform */
+	uint8_t *dst = NULL;			/* unused; keeps CLEANUP uniform */
+	int ret;
+
+	TEST_SECTION("MAX_CHANS");
+
+	DMA_PLATFORM_INIT();
+
+	cfg.num_chans = DMA_MAX_CHANS + 1U;
+	ret = capi_dma_init(&dma, &cfg);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, -EINVAL, "OVER_LIMIT_EINVAL");
+	TEST_ASSERT_OR_CLEANUP(dma == NULL, "OVER_LIMIT_NO_HANDLE");
+
+	cfg.num_chans = DMA_MAX_CHANS;
+	ret = capi_dma_init(&dma, &cfg);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "AT_LIMIT");
+
+	CLEANUP;
+	return 0;
+}
+#endif /* DMA_MAX_CHANS */
+
 /**
  * @brief Tear the controller down with a channel still open.
  *
@@ -864,6 +901,9 @@ static const struct test_case dma_subtests[] = {
 	{ "ABORT",     dma_abort,     false },
 	{ "LIFECYCLE", dma_lifecycle, false },
 	{ "DEINIT_OPEN", dma_deinit_open, false },
+#ifdef DMA_MAX_CHANS
+	{ "MAX_CHANS", dma_max_chans, false },
+#endif
 	{ "ASYNC",     dma_async,     !DMA_HAS_IRQ },
 };
 
