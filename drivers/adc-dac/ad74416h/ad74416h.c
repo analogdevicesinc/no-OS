@@ -82,7 +82,8 @@ int ad74416h_dac_voltage_to_code(struct ad74416h_desc *desc, int32_t mvolts,
 		return -EINVAL;
 	}
 
-	*code = (mvolts + offset) * NO_OS_BIT(res) / range;
+	*code = no_os_min_t(uint32_t, (mvolts + offset) * NO_OS_BIT(res) / range,
+			    NO_OS_BIT(res) - 1);
 
 	return 0;
 }
@@ -112,7 +113,9 @@ int ad74416h_dac_current_to_code(struct ad74416h_desc *desc, uint32_t uamps,
 
 	if (uamps > AD74416H_DAC_CURRENT_RANGE)
 		return -EINVAL;
-	*code = uamps * NO_OS_BIT(res) / AD74416H_DAC_CURRENT_RANGE;
+	*code = no_os_min_t(uint32_t,
+			    uamps * NO_OS_BIT(res) / AD74416H_DAC_CURRENT_RANGE,
+			    NO_OS_BIT(res) - 1);
 	return 0;
 }
 
