@@ -265,6 +265,12 @@ static int stm32_capi_dma_init_chan(struct capi_dma_handle *handle,
 
 /**
  * @brief Deinitialize a DMA channel.
+ *
+ * Stops the stream if it is still enabled and drops an interrupt that has
+ * already latched in the NVIC, so a handler cannot run for the channel once
+ * it is freed. The interrupt line itself stays under the caller's control:
+ * mask it before closing the channel if a handler may be running.
+ *
  * @param chan - Pointer to the DMA channel to deinitialize.
  * @return 0 on success, negative error code otherwise.
  */
@@ -280,9 +286,21 @@ static int stm32_capi_dma_deinit_chan(struct capi_dma_chan *chan)
 	dma_priv = chan->handle->priv;
 
 	if (chan_priv) {
+		/*
+		 * HAL_DMA_DeInit() only asks the stream to stop. Abort first, which
+		 * waits for it, so the DMA is no longer writing memory when the
+		 * caller releases the buffers.
+		 */
+		if (chan_priv->hdma.Instance &&
+		    chan_priv->hdma.State == HAL_DMA_STATE_BUSY)
+			HAL_DMA_Abort(&chan_priv->hdma);
 
 		if (chan_priv->hdma.Instance)
 			HAL_DMA_DeInit(&chan_priv->hdma);
+
+		/* A completion latched before the stop would still be taken later. */
+		if (chan->irq_num)
+			HAL_NVIC_ClearPendingIRQ((IRQn_Type)chan->irq_num);
 
 		if (chan->id < MAX_DMA_CHANNELS)
 			chan_priv_map[chan->id] = NULL;
