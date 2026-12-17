@@ -38,6 +38,8 @@
  *               flat across cycles) and the controller can be brought back up.
  *   MAX_CHANS - a config with more channels than the backend can report is
  *               rejected with -EINVAL; one at the limit is accepted.
+ *   FIFO_ERR  - a FIFO error alone is dropped on a direct-mode channel but
+ *               reported with a transfer error or on a FIFO-mode channel.
  *   ASYNC     - IRQ-delivered completion via a registered callback (only on
  *               platforms whose backend has an IRQ completion path).
  *
@@ -722,6 +724,106 @@ static int dma_max_chans(void)
 }
 #endif /* DMA_MAX_CHANS */
 
+#if DMA_HAS_ERR_INJECT
+/**
+ * @brief Error callback for the FIFO_ERR case: counts invocations.
+ * @param event - Error code from the backend (unused here).
+ * @param ctx   - Points at the test's volatile invocation counter.
+ */
+static void dma_err_cb(uint32_t event, void *ctx)
+{
+	(void)event;
+
+	if (ctx)
+		(*(volatile uint32_t *)ctx)++;
+}
+
+/**
+ * @brief A FIFO error alone is not a failure unless the FIFO is in use.
+ *
+ * Enabling a stream can raise a FIFO error even in direct mode, where the
+ * FIFO is unused. Reported through the error path as the hardware would:
+ *  - a FIFO error on a direct-mode channel is dropped, cleared from the
+ *    handle, and leaves the transfer armed rather than completed;
+ *  - the same error together with a transfer error is still reported;
+ *  - a FIFO error on a channel that uses the FIFO is still reported;
+ *  - the channel keeps working afterwards.
+ */
+static int dma_fifo_err(void)
+{
+	DMA_XFER_EXTRA_TYPE fifo_extra = DMA_FIFO_XFER_EXTRA_INIT;
+	struct capi_dma_handle *dma = NULL;
+	struct capi_dma_chan *chan = NULL;
+	struct capi_dma_chan *chan_dup = NULL;	/* unused; keeps CLEANUP uniform */
+	uint8_t *src = NULL;
+	uint8_t *dst = NULL;
+	volatile uint32_t err_count = 0U;
+	struct capi_dma_transfer xfer;
+	int ret;
+
+	TEST_SECTION("FIFO_ERR");
+
+	DMA_PLATFORM_INIT();
+
+	ret = capi_dma_init(&dma, &dma_config);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "INIT");
+	ret = capi_dma_init_chan(dma, &chan, DMA_CHAN_ID);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "INIT_CHAN");
+	ret = capi_dma_register_error_callback(chan, dma_err_cb,
+					       (void *)&err_count);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "REGISTER_ERR_CB");
+
+	src = (uint8_t *)capi_calloc(1, DMA_XFER_SIZE);
+	TEST_ASSERT_OR_CLEANUP(src != NULL, "ALLOC_SRC");
+	dst = (uint8_t *)capi_calloc(1, DMA_XFER_SIZE);
+	TEST_ASSERT_OR_CLEANUP(dst != NULL, "ALLOC_DST");
+	for (uint32_t i = 0U; i < DMA_XFER_SIZE; i++)
+		src[i] = (uint8_t)(i + 1U);
+
+	/* Direct mode (the default extra): a lone FIFO error is dropped. */
+	xfer = dma_make_xfer(src, dst, DMA_XFER_SIZE);
+	ret = capi_dma_config_xfer(chan, &xfer);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "CONFIG_DIRECT");
+
+	ret = (int)DMA_INJECT_ERROR(chan, DMA_ERR_FIFO);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "FE_CLEARED");
+	TEST_ASSERT_EQ_OR_CLEANUP((int)err_count, 0, "FE_NOT_REPORTED");
+	TEST_ASSERT_OR_CLEANUP(!capi_dma_chan_is_completed(chan),
+			       "FE_NOT_COMPLETED");
+
+	/* With a transfer error alongside, it is a real failure. */
+	(void)DMA_INJECT_ERROR(chan, DMA_ERR_FIFO | DMA_ERR_TRANSFER);
+	TEST_ASSERT_EQ_OR_CLEANUP((int)err_count, 1, "FE_TE_REPORTED");
+	TEST_ASSERT_OR_CLEANUP(capi_dma_chan_is_completed(chan),
+			       "FE_TE_COMPLETED");
+
+	/* FIFO in use: a FIFO error is real. */
+	err_count = 0U;
+	xfer = dma_make_xfer(src, dst, DMA_XFER_SIZE);
+	xfer.extra = &fifo_extra;
+	ret = capi_dma_config_xfer(chan, &xfer);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "CONFIG_FIFO");
+	(void)DMA_INJECT_ERROR(chan, DMA_ERR_FIFO);
+	TEST_ASSERT_EQ_OR_CLEANUP((int)err_count, 1, "FIFO_FE_REPORTED");
+
+	/* The channel still moves data. */
+	memset(dst, 0, DMA_XFER_SIZE);
+	xfer = dma_make_xfer(src, dst, DMA_XFER_SIZE);
+	ret = capi_dma_config_xfer(chan, &xfer);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "RECONFIG");
+	ret = capi_dma_xfer_start(chan);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "XFER_START");
+	TEST_WAIT_UNTIL(capi_dma_chan_is_completed(chan), 1000000U, 100U);
+	TEST_ASSERT_OR_CLEANUP(capi_dma_chan_is_completed(chan),
+			       "XFER_COMPLETED");
+	TEST_ASSERT_EQ_OR_CLEANUP(memcmp(src, dst, DMA_XFER_SIZE), 0,
+				  "DATA_MATCH");
+
+	CLEANUP;
+	return 0;
+}
+#endif /* DMA_HAS_ERR_INJECT */
+
 /**
  * @brief Tear the controller down with a channel still open.
  *
@@ -903,6 +1005,9 @@ static const struct test_case dma_subtests[] = {
 	{ "DEINIT_OPEN", dma_deinit_open, false },
 #ifdef DMA_MAX_CHANS
 	{ "MAX_CHANS", dma_max_chans, false },
+#endif
+#if DMA_HAS_ERR_INJECT
+	{ "FIFO_ERR",  dma_fifo_err,  false },
 #endif
 	{ "ASYNC",     dma_async,     !DMA_HAS_IRQ },
 };

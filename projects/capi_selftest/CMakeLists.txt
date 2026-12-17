@@ -23,6 +23,13 @@ if((PLATFORM STREQUAL "stm32" OR PLATFORM STREQUAL "maxim")
 	)
 endif()
 
+# DMA error-path fault injection (guarded by DMA_HAS_ERR_INJECT).
+if(PLATFORM STREQUAL "stm32" AND CONFIG_CAPI_DMA)
+	target_sources(capi_selftest PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/src/platform/stm32/dma_fault_platform.c
+	)
+endif()
+
 if(PLATFORM STREQUAL "stm32" AND CONFIG_CAPI_SPI)
 	target_sources(capi_selftest PRIVATE
 		${CMAKE_CURRENT_SOURCE_DIR}/src/platform/stm32/spi_platform_init.c

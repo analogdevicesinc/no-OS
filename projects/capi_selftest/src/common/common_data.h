@@ -491,7 +491,17 @@ extern const struct capi_uart_config uart_async_config;
  *                      back up.
  *   DMA_USER_HANDLE_INIT() - optional: a caller-owned handle initializer, to
  *                      also cover the init_allocated == false teardown path.
+ *
+ *   DMA_HAS_ERR_INJECT - the platform can report a DMA error on a channel as
+ *                        the hardware would: DMA_INJECT_ERROR(chan, code)
+ *                        returns the error left in the handle, DMA_ERR_FIFO /
+ *                        DMA_ERR_TRANSFER are the codes, and
+ *                        DMA_FIFO_XFER_EXTRA_INIT configures a channel with
+ *                        its FIFO enabled. Gates the FIFO_ERR case.
  */
+#ifndef DMA_HAS_ERR_INJECT
+#define DMA_HAS_ERR_INJECT	0
+#endif /* DMA_HAS_ERR_INJECT */
 
 /**
  * @brief CAPI DMA configuration for the memory-to-memory tests.
