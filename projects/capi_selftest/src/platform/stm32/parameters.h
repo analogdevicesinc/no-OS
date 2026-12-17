@@ -354,6 +354,27 @@ void i2c_platform_set_target_handle(struct capi_i2c_controller_handle *handle);
 #define DMA_HEAP_USED()		((uint32_t)mallinfo().uordblks)
 #define DMA_USER_HANDLE_INIT()	CAPI_DMA_HANDLE_STM32_INIT()
 
+/*
+ * Error injection: the FIFO error race cannot be provoked on demand, so the
+ * FIFO_ERR case reports errors through the HAL error callback by hand.
+ */
+#define DMA_HAS_ERR_INJECT	1
+uint32_t dma_platform_inject_error(struct capi_dma_chan *chan, uint32_t err);
+#define DMA_INJECT_ERROR(chan, err)	dma_platform_inject_error((chan), (err))
+#define DMA_ERR_FIFO		HAL_DMA_ERROR_FE
+#define DMA_ERR_TRANSFER	HAL_DMA_ERROR_TE
+#define DMA_FIFO_XFER_EXTRA_INIT	{ .hdma = &(DMA_HandleTypeDef){ \
+					.Instance = DMA2_Stream0, \
+					.Init = { .FIFOMode = DMA_FIFOMODE_ENABLE, \
+						  .FIFOThreshold = DMA_FIFO_THRESHOLD_FULL } }, \
+				  .ch_num = DMA_CHANNEL_0, \
+				  .mem_increment = true, \
+				  .per_increment = true, \
+				  .mem_data_alignment = CAPI_DMA_DATA_ALIGN_BYTE, \
+				  .per_data_alignment = CAPI_DMA_DATA_ALIGN_BYTE, \
+				  .dma_mode = CAPI_DMA_NORMAL_MODE, \
+				  .trig = NULL }
+
 /* Largest buffer the DMA sizes sweep / increment cases allocate (bytes). */
 #define DMA_MAX_XFER_SIZE	256U
 
