@@ -503,6 +503,20 @@ extern const struct capi_uart_config uart_async_config;
 #define DMA_HAS_ERR_INJECT	0
 #endif /* DMA_HAS_ERR_INJECT */
 
+/*
+ *   DMA_HAS_STALL_CHAN - the platform provides an interrupt-driven channel
+ *                        that can be started on a peripheral that never
+ *                        requests data, so the transfer stays in flight:
+ *                        DMA_STALL_CHAN_ID, DMA_STALL_XFER_EXTRA_INIT,
+ *                        DMA_STALL_SRC, DMA_STALL_STREAM_ENABLED(), and
+ *                        DMA_STALL_IRQ_DISABLE() / _SET_PENDING() /
+ *                        _IS_PENDING() for the channel's interrupt line.
+ *                        Gates the CLOSE_RUNNING case.
+ */
+#ifndef DMA_HAS_STALL_CHAN
+#define DMA_HAS_STALL_CHAN	0
+#endif /* DMA_HAS_STALL_CHAN */
+
 /**
  * @brief CAPI DMA configuration for the memory-to-memory tests.
  */
