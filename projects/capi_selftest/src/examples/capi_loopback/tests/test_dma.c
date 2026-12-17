@@ -34,6 +34,9 @@
  *   ABORT     - abort after completion returns 0 and the channel still works.
  *   LIFECYCLE - deinit/re-init resets the singleton; a second init_chan on a
  *               live id reports -EBUSY and an out-of-range id reports -EINVAL.
+ *   WIDTH     - with half-word / word data width the byte length is honoured
+ *               exactly: the copy matches, nothing past it is written, and a
+ *               length that is not a whole number of items is rejected.
  *   ASYNC     - IRQ-delivered completion via a registered callback (only on
  *               platforms whose backend has an IRQ completion path).
  *
@@ -43,6 +46,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include <errno.h>
 #include "parameters.h"
 #include "test_framework.h"
 #include "test_dma.h"
@@ -755,6 +759,123 @@ static int dma_async(void)
 	return 0;
 }
 
+#if DMA_HAS_DATA_WIDTH
+/**
+ * @brief Transfer length is in bytes whatever the data width.
+ *
+ * With half-word and word widths the destination is poisoned, a transfer of
+ * DMA_WIDTH_LEN bytes is run and checked to match exactly, with the poison
+ * intact right after it. A backend that hands the byte count to hardware that
+ * counts data items copies 2x / 4x too much and clobbers the guard. A length
+ * that is not a multiple of the width must be rejected at config time.
+ */
+#define DMA_WIDTH_LEN	32U
+
+static int dma_width(void)
+{
+	static const struct {
+		uint32_t width;
+		uint32_t bytes;
+	} widths[] = {
+		{ DMA_WIDTH_HALF_WORD, 2U },
+		{ DMA_WIDTH_WORD, 4U },
+	};
+	struct capi_dma_handle *dma = NULL;
+	struct capi_dma_chan *chan = NULL;
+	struct capi_dma_chan *chan_dup = NULL;	/* unused; keeps CLEANUP uniform */
+	uint8_t *src = NULL;
+	uint8_t *dst = NULL;
+	int ret;
+
+	TEST_SECTION("WIDTH");
+
+	DMA_PLATFORM_INIT();
+
+	ret = capi_dma_init(&dma, &dma_config);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "INIT");
+
+	ret = capi_dma_init_chan(dma, &chan, DMA_CHAN_ID);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "INIT_CHAN");
+
+	/* Room for the guard, kept 4-byte aligned by the allocator. */
+	src = (uint8_t *)capi_calloc(1, DMA_MAX_XFER_SIZE);
+	TEST_ASSERT_OR_CLEANUP(src != NULL, "ALLOC_SRC");
+	dst = (uint8_t *)capi_calloc(1, DMA_MAX_XFER_SIZE);
+	TEST_ASSERT_OR_CLEANUP(dst != NULL, "ALLOC_DST");
+
+	for (uint32_t i = 0U; i < DMA_MAX_XFER_SIZE; i++)
+		src[i] = (uint8_t)((i * 5U + 3U) & 0xFFU);
+
+	bool ok = true;
+	const char *fail_stage = "ALL_WIDTHS";
+	uint32_t fail_width = 0U;
+
+	for (uint32_t n = 0U; n < sizeof(widths) / sizeof(widths[0]); n++) {
+		struct capi_dma_transfer xfer;
+
+		DMA_XFER_EXTRA_SET_WIDTH(dma_xfer_extra, widths[n].width);
+		fail_width = widths[n].bytes;
+
+		memset(dst, 0xC3, DMA_MAX_XFER_SIZE);
+		xfer = dma_make_xfer(src, dst, DMA_WIDTH_LEN);
+
+		if (capi_dma_config_xfer(chan, &xfer) != 0) {
+			fail_stage = "CONFIG_XFER";
+			ok = false;
+			break;
+		}
+		if (capi_dma_xfer_start(chan) != 0) {
+			fail_stage = "XFER_START";
+			ok = false;
+			break;
+		}
+		TEST_WAIT_UNTIL(capi_dma_chan_is_completed(chan), 1000000U, 100U);
+		if (!capi_dma_chan_is_completed(chan)) {
+			fail_stage = "XFER_COMPLETED";
+			ok = false;
+			break;
+		}
+		if (memcmp(src, dst, DMA_WIDTH_LEN) != 0) {
+			fail_stage = "DATA_MATCH";
+			ok = false;
+			break;
+		}
+		/* Every byte past the region must still hold the poison. */
+		bool guard_ok = true;
+
+		for (uint32_t i = DMA_WIDTH_LEN; i < DMA_MAX_XFER_SIZE; i++) {
+			if (dst[i] != 0xC3) {
+				guard_ok = false;
+				break;
+			}
+		}
+		if (!guard_ok) {
+			fail_stage = "NO_OVERRUN";
+			ok = false;
+			break;
+		}
+
+		/* One byte short of a whole item must not be accepted. */
+		xfer = dma_make_xfer(src, dst, DMA_WIDTH_LEN + 1U);
+		if (capi_dma_config_xfer(chan, &xfer) != -EINVAL) {
+			fail_stage = "UNALIGNED_LEN";
+			ok = false;
+			break;
+		}
+	}
+
+	/* Leave the shared extra config the way the other cases expect it. */
+	DMA_XFER_EXTRA_SET_WIDTH(dma_xfer_extra, DMA_WIDTH_BYTE);
+
+	if (!ok)
+		TEST_VALUE("FAIL_WIDTH", fail_width);
+	TEST_ASSERT_OR_CLEANUP(ok, fail_stage);
+
+	CLEANUP;
+	return 0;
+}
+#endif /* DMA_HAS_DATA_WIDTH */
+
 #undef CLEANUP
 
 static const struct test_case dma_subtests[] = {
@@ -767,6 +888,9 @@ static const struct test_case dma_subtests[] = {
 	{ "ABORT",     dma_abort,     false },
 	{ "LIFECYCLE", dma_lifecycle, false },
 	{ "ASYNC",     dma_async,     !DMA_HAS_IRQ },
+#if DMA_HAS_DATA_WIDTH
+	{ "WIDTH",     dma_width,     false },
+#endif
 };
 
 /**

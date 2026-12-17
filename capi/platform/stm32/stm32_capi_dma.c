@@ -367,6 +367,49 @@ static int stm32_capi_dma_fill_init(struct stm32_dma_chan_priv *chan_priv,
 #endif /* STM32H5 */
 
 /**
+ * @brief Convert a transfer length in bytes to the unit the HAL expects.
+ *
+ * The CAPI transfer length is in bytes. The H5 GPDMA HAL counts bytes too,
+ * but every other supported family counts data items of the peripheral data
+ * width (NDTR), so a byte count would move 2x or 4x too much data for
+ * half-word or word alignment.
+ *
+ * @param chan_priv - Pointer to the channel private data.
+ * @param items - Receives the length in HAL units.
+ * @return 0 on success, -EINVAL if the length is not a multiple of the
+ *         data width.
+ */
+static int stm32_capi_dma_len_to_hal(const struct stm32_dma_chan_priv
+				     *chan_priv,
+				     uint32_t *items)
+{
+#if defined(STM32H5)
+	*items = chan_priv->length;
+#else
+	uint32_t width;
+
+	switch (chan_priv->per_data_alignment) {
+	case CAPI_DMA_DATA_ALIGN_HALF_WORD:
+		width = 2U;
+		break;
+	case CAPI_DMA_DATA_ALIGN_WORD:
+		width = 4U;
+		break;
+	default:
+		width = 1U;
+		break;
+	}
+
+	if (chan_priv->length % width)
+		return -EINVAL;
+
+	*items = chan_priv->length / width;
+#endif /* STM32H5 */
+
+	return 0;
+}
+
+/**
  * @brief Configure a DMA transfer.
  * @param chan - Pointer to the DMA channel.
  * @param xfer - Pointer to the DMA transfer descriptor.
@@ -377,6 +420,7 @@ static int stm32_capi_dma_config_xfer(struct capi_dma_chan *chan,
 {
 	struct stm32_dma_chan_priv *chan_priv;
 	struct stm32_dma_chan_extra_config *chan_extra;
+	uint32_t items;
 	int ret;
 
 	if (!chan || !xfer || !chan->extra)
@@ -484,6 +528,12 @@ static int stm32_capi_dma_config_xfer(struct capi_dma_chan *chan,
 	chan_priv->src = xfer->src;
 	chan_priv->dst = xfer->dst;
 	chan_priv->length = xfer->length;
+
+	/* Reject a length that is not a whole number of data items up front. */
+	ret = stm32_capi_dma_len_to_hal(chan_priv, &items);
+	if (ret)
+		return ret;
+
 	chan_priv->completed = false;
 
 	chan->xfer = xfer;
@@ -506,19 +556,25 @@ static int stm32_capi_dma_config_xfer(struct capi_dma_chan *chan,
 static int stm32_capi_dma_xfer_start(struct capi_dma_chan *chan)
 {
 	struct stm32_dma_chan_priv *chan_priv;
+	uint32_t items;
 	int ret;
 
 	if (!chan || !chan->extra)
 		return -EINVAL;
 
 	chan_priv = chan->extra;
+
+	ret = stm32_capi_dma_len_to_hal(chan_priv, &items);
+	if (ret)
+		return ret;
+
 	chan_priv->completed = false;
 
 	if (chan->irq_num) {
 		ret = HAL_DMA_Start_IT(&chan_priv->hdma,
 				       (uint32_t)chan_priv->src,
 				       (uint32_t)chan_priv->dst,
-				       chan_priv->length);
+				       items);
 #if defined(STM32F2) || defined(STM32F4) || defined(STM32F7)
 		/*
 		 * HAL_DMA_Start_IT() unconditionally enables the FIFO-error
@@ -533,7 +589,7 @@ static int stm32_capi_dma_xfer_start(struct capi_dma_chan *chan)
 		ret = HAL_DMA_Start(&chan_priv->hdma,
 				    (uint32_t)chan_priv->src,
 				    (uint32_t)chan_priv->dst,
-				    chan_priv->length);
+				    items);
 		if (ret == HAL_OK) {
 			ret = HAL_DMA_PollForTransfer(&chan_priv->hdma,
 						      HAL_DMA_FULL_TRANSFER,

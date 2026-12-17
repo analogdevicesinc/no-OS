@@ -346,6 +346,20 @@ void i2c_platform_set_target_handle(struct capi_i2c_controller_handle *handle);
  */
 #define DMA_HAS_IRQ		0
 
+/*
+ * The STM32 backend takes the data width from the channel extra config; the
+ * WIDTH case switches both sides together.
+ */
+#define DMA_HAS_DATA_WIDTH	1
+#define DMA_WIDTH_HALF_WORD	CAPI_DMA_DATA_ALIGN_HALF_WORD
+#define DMA_WIDTH_WORD		CAPI_DMA_DATA_ALIGN_WORD
+#define DMA_WIDTH_BYTE		CAPI_DMA_DATA_ALIGN_BYTE
+#define DMA_XFER_EXTRA_SET_WIDTH(extra, w) \
+	do { \
+		(extra).mem_data_alignment = (w); \
+		(extra).per_data_alignment = (w); \
+	} while (0)
+
 /* Largest buffer the DMA sizes sweep / increment cases allocate (bytes). */
 #define DMA_MAX_XFER_SIZE	256U
 
