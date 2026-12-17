@@ -44,6 +44,7 @@ static void stm32_capi_dma_xfer_cplt_callback(DMA_HandleTypeDef *hdma)
 	if (!chan_priv || !chan_priv->capi_chan)
 		return;
 
+	chan_priv->running = false;
 	chan_priv->completed = true;
 
 	if (chan_priv->capi_chan->xfer_complete_cb)
@@ -79,6 +80,7 @@ static void stm32_capi_dma_xfer_error_callback(DMA_HandleTypeDef *hdma)
 	if (!chan_priv)
 		return;
 
+	chan_priv->running = false;
 	chan_priv->completed = true;
 
 	if (chan_priv->capi_chan && chan_priv->capi_chan->error_cb)
@@ -433,6 +435,13 @@ static int stm32_capi_dma_config_xfer(struct capi_dma_chan *chan,
 	chan_priv = chan->extra;
 	chan_extra = xfer->extra;
 
+	/*
+	 * Re-initializing a running stream stops it without any callback, and
+	 * the handle copy below would overwrite the state the HAL is using.
+	 */
+	if (chan_priv->running)
+		return -EBUSY;
+
 	if (chan_extra) {
 		chan_priv->ch_num = chan_extra->ch_num;
 		chan_priv->mem_increment = chan_extra->mem_increment;
@@ -532,7 +541,6 @@ static int stm32_capi_dma_config_xfer(struct capi_dma_chan *chan,
 	chan_priv->src = xfer->src;
 	chan_priv->dst = xfer->dst;
 	chan_priv->length = xfer->length;
-	chan_priv->completed = false;
 
 	chan->xfer = xfer;
 
@@ -542,6 +550,9 @@ static int stm32_capi_dma_config_xfer(struct capi_dma_chan *chan,
 	ret = HAL_DMA_Init(&chan_priv->hdma);
 	if (ret != HAL_OK)
 		return -EIO;
+
+	/* Armed: not completed until the transfer has been started and ended. */
+	chan_priv->completed = false;
 
 	return 0;
 }
@@ -560,7 +571,17 @@ static int stm32_capi_dma_xfer_start(struct capi_dma_chan *chan)
 		return -EINVAL;
 
 	chan_priv = chan->extra;
+
+	if (chan_priv->running)
+		return -EBUSY;
+
+	/*
+	 * Mark the channel busy before enabling the stream: with interrupts
+	 * the completion can run before HAL_DMA_Start_IT() returns, and it
+	 * must find the flag already set so that it can clear it.
+	 */
 	chan_priv->completed = false;
+	chan_priv->running = true;
 
 	if (chan->irq_num) {
 		ret = HAL_DMA_Start_IT(&chan_priv->hdma,
@@ -586,13 +607,21 @@ static int stm32_capi_dma_xfer_start(struct capi_dma_chan *chan)
 			ret = HAL_DMA_PollForTransfer(&chan_priv->hdma,
 						      HAL_DMA_FULL_TRANSFER,
 						      1000);
+			if (ret != HAL_OK)
+				/* Do not leave a timed-out stream running. */
+				HAL_DMA_Abort(&chan_priv->hdma);
+			chan_priv->running = false;
 			if (ret == HAL_OK)
 				chan_priv->completed = true;
 		}
 	}
 
-	if (ret != HAL_OK)
+	if (ret != HAL_OK) {
+		/* Nothing is in flight: do not leave the channel looking busy. */
+		chan_priv->running = false;
+		chan_priv->completed = true;
 		return -EIO;
+	}
 
 	return 0;
 }
@@ -618,6 +647,7 @@ static int stm32_capi_dma_xfer_abort(struct capi_dma_chan *chan)
 	    (chan_priv->hdma.ErrorCode != HAL_DMA_ERROR_NO_XFER))
 		return -EIO;
 
+	chan_priv->running = false;
 	chan_priv->completed = true;
 
 	return 0;
