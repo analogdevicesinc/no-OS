@@ -59,6 +59,22 @@ static void stm32_capi_dma_xfer_error_callback(DMA_HandleTypeDef *hdma)
 {
 	struct stm32_dma_chan_priv *chan_priv;
 
+#if defined(STM32F2) || defined(STM32F4) || defined(STM32F7)
+	/*
+	 * HAL_DMA_Start_IT() enables the FIFO-error interrupt whatever the mode,
+	 * and enabling the stream can raise it before xfer_start() has cleared
+	 * it again. In direct mode the FIFO is unused, so a FIFO error alone is
+	 * not a failure and the HAL does not abort the stream for it. Drop it,
+	 * and clear it from the handle: ErrorCode is sticky, so it would be
+	 * reported again at every later interrupt of this stream.
+	 */
+	if (hdma->ErrorCode == HAL_DMA_ERROR_FE &&
+	    hdma->Init.FIFOMode == DMA_FIFOMODE_DISABLE) {
+		hdma->ErrorCode = HAL_DMA_ERROR_NONE;
+		return;
+	}
+#endif
+
 	chan_priv = find_chan_priv_by_hdma(hdma);
 	if (!chan_priv)
 		return;
