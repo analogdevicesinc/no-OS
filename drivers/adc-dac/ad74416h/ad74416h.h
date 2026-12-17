@@ -570,7 +570,7 @@ struct _ad74416h_live_status {
 	uint8_t DIN_STATUD_D: 1;
 	uint8_t DO_STATUS_A: 1;
 	uint8_t DO_STATUS_B: 1;
-	uint8_t DO_STATUS_C: 3;
+	uint8_t DO_STATUS_C: 1;
 	uint8_t DO_STATUS_D: 1;
 	uint8_t ANALOG_IO_STATUS_A: 1;
 	uint8_t ANALOG_IO_STATUS_B: 1;
