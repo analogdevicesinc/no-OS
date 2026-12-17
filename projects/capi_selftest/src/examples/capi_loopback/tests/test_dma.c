@@ -40,6 +40,8 @@
  *               rejected with -EINVAL; one at the limit is accepted.
  *   FIFO_ERR  - a FIFO error alone is dropped on a direct-mode channel but
  *               reported with a transfer error or on a FIFO-mode channel.
+ *   CLOSE_RUNNING - closing a channel with a transfer in flight stops the
+ *               stream and drops a latched interrupt; it can be reopened.
  *   ASYNC     - IRQ-delivered completion via a registered callback (only on
  *               platforms whose backend has an IRQ completion path).
  *
@@ -824,6 +826,75 @@ static int dma_fifo_err(void)
 }
 #endif /* DMA_HAS_ERR_INJECT */
 
+#if DMA_HAS_STALL_CHAN
+/**
+ * @brief Closing a channel with a transfer in flight stops it cleanly.
+ *
+ * Starts a transfer that never gets a request from its peripheral, so the
+ * stream stays enabled, with the channel's interrupt line masked and an
+ * interrupt latched in the NVIC. Closing the channel must stop the stream and
+ * drop the latched interrupt, so nothing is left that could call into the
+ * freed channel. The channel can then be opened again.
+ */
+static int dma_close_running(void)
+{
+	DMA_XFER_EXTRA_TYPE stall_extra = DMA_STALL_XFER_EXTRA_INIT;
+	struct capi_dma_handle *dma = NULL;
+	struct capi_dma_chan *chan = NULL;
+	struct capi_dma_chan *chan_dup = NULL;	/* unused; keeps CLEANUP uniform */
+	uint8_t *src = NULL;			/* unused; keeps CLEANUP uniform */
+	uint8_t *dst = NULL;
+	struct capi_dma_transfer xfer = { 0 };
+	int ret;
+
+	TEST_SECTION("CLOSE_RUNNING");
+
+	DMA_PLATFORM_INIT();
+	DMA_STALL_IRQ_DISABLE();
+
+	ret = capi_dma_init(&dma, &dma_config);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "INIT");
+	ret = capi_dma_init_chan(dma, &chan, DMA_STALL_CHAN_ID);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "INIT_CHAN");
+
+	dst = (uint8_t *)capi_calloc(1, DMA_XFER_SIZE);
+	TEST_ASSERT_OR_CLEANUP(dst != NULL, "ALLOC_DST");
+
+	xfer.src = DMA_STALL_SRC;
+	xfer.dst = (capi_dma_glbl_addr_t)dst;
+	xfer.length = DMA_XFER_SIZE;
+	xfer.xfer_type = CAPI_DMA_DEV_TO_MEM;
+	xfer.src_inc = CAPI_DMA_NO_INCREMENT;
+	xfer.dst_inc = CAPI_DMA_BYTE_INCREMENT;
+	xfer.src_size = CAPI_DMA_XFER_SIZE_1_BYTE;
+	xfer.dst_size = CAPI_DMA_XFER_SIZE_1_BYTE;
+	xfer.extra = &stall_extra;
+
+	ret = capi_dma_config_xfer(chan, &xfer);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "CONFIG_XFER");
+	ret = capi_dma_xfer_start(chan);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "XFER_START");
+
+	/* Precondition: in flight, and an interrupt waiting in the NVIC. */
+	TEST_ASSERT_OR_CLEANUP(DMA_STALL_STREAM_ENABLED(), "IN_FLIGHT");
+	DMA_STALL_IRQ_SET_PENDING();
+	TEST_ASSERT_OR_CLEANUP(DMA_STALL_IRQ_IS_PENDING(), "IRQ_LATCHED");
+
+	ret = capi_dma_deinit_chan(chan);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "DEINIT_CHAN");
+	chan = NULL;
+
+	TEST_ASSERT_OR_CLEANUP(!DMA_STALL_STREAM_ENABLED(), "STREAM_STOPPED");
+	TEST_ASSERT_OR_CLEANUP(!DMA_STALL_IRQ_IS_PENDING(), "IRQ_DROPPED");
+
+	ret = capi_dma_init_chan(dma, &chan, DMA_STALL_CHAN_ID);
+	TEST_ASSERT_EQ_OR_CLEANUP(ret, 0, "REOPEN");
+
+	CLEANUP;
+	return 0;
+}
+#endif /* DMA_HAS_STALL_CHAN */
+
 /**
  * @brief Tear the controller down with a channel still open.
  *
@@ -1008,6 +1079,9 @@ static const struct test_case dma_subtests[] = {
 #endif
 #if DMA_HAS_ERR_INJECT
 	{ "FIFO_ERR",  dma_fifo_err,  false },
+#endif
+#if DMA_HAS_STALL_CHAN
+	{ "CLOSE_RUNNING", dma_close_running, false },
 #endif
 	{ "ASYNC",     dma_async,     !DMA_HAS_IRQ },
 };

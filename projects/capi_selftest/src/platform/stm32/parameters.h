@@ -375,6 +375,29 @@ uint32_t dma_platform_inject_error(struct capi_dma_chan *chan, uint32_t err);
 				  .dma_mode = CAPI_DMA_NORMAL_MODE, \
 				  .trig = NULL }
 
+/*
+ * The SPI1 RX stream (DMA2 stream 2, channel 3) waits for SPI1 receive
+ * requests. With SPI1's RX DMA request off none ever comes, so a transfer
+ * from SPI1->DR stays in flight until it is stopped.
+ */
+#define DMA_HAS_STALL_CHAN	1
+#define DMA_STALL_CHAN_ID	SPI_RXDMA_CH_ID
+#define DMA_STALL_SRC		((capi_dma_glbl_addr_t)&SPI1->DR)
+#define DMA_STALL_XFER_EXTRA_INIT	{ .hdma = &(DMA_HandleTypeDef){ \
+					.Instance = DMA2_Stream2 }, \
+				  .ch_num = DMA_CHANNEL_3, \
+				  .mem_increment = true, \
+				  .per_increment = false, \
+				  .mem_data_alignment = CAPI_DMA_DATA_ALIGN_BYTE, \
+				  .per_data_alignment = CAPI_DMA_DATA_ALIGN_BYTE, \
+				  .dma_mode = CAPI_DMA_NORMAL_MODE, \
+				  .trig = NULL }
+#define DMA_STALL_STREAM_ENABLED()	((DMA2_Stream2->CR & DMA_SxCR_EN) != 0U)
+#define DMA_STALL_IRQ_DISABLE()		HAL_NVIC_DisableIRQ(SPI_RXDMA_IRQN)
+#define DMA_STALL_IRQ_SET_PENDING()	HAL_NVIC_SetPendingIRQ(SPI_RXDMA_IRQN)
+#define DMA_STALL_IRQ_IS_PENDING()	\
+	(HAL_NVIC_GetPendingIRQ(SPI_RXDMA_IRQN) != 0U)
+
 /* Largest buffer the DMA sizes sweep / increment cases allocate (bytes). */
 #define DMA_MAX_XFER_SIZE	256U
 
