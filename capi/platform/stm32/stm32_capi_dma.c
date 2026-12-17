@@ -9,7 +9,7 @@
 #include <errno.h>
 #include <string.h>
 
-#define MAX_DMA_CHANNELS 16
+#define MAX_DMA_CHANNELS STM32_CAPI_DMA_MAX_CHANS
 
 static struct capi_dma_handle *dma_handle_singleton = NULL;
 static struct stm32_dma_chan_priv *chan_priv_map[MAX_DMA_CHANNELS];
@@ -74,7 +74,8 @@ static void stm32_capi_dma_xfer_error_callback(DMA_HandleTypeDef *hdma)
  * @brief Initialize the STM32 DMA controller.
  * @param handle - Pointer to the DMA handle pointer to be allocated.
  * @param config - Pointer to the DMA configuration structure.
- * @return 0 on success, negative error code otherwise.
+ * @return 0 on success, -EINVAL on bad arguments or when num_chans exceeds
+ *         STM32_CAPI_DMA_MAX_CHANS, another negative error code otherwise.
  */
 static int stm32_capi_dma_init(struct capi_dma_handle **handle,
 			       const struct capi_dma_config *config)
@@ -83,6 +84,10 @@ static int stm32_capi_dma_init(struct capi_dma_handle **handle,
 	struct stm32_dma_priv_handle *dma_priv;
 
 	if (!handle || !config)
+		return -EINVAL;
+
+	/* Channels past the callback lookup table would never be reported. */
+	if (config->num_chans > MAX_DMA_CHANNELS)
 		return -EINVAL;
 
 	if (dma_handle_singleton) {

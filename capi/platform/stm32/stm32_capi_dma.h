@@ -13,6 +13,13 @@
 #include "capi_dma.h"
 
 /**
+ * Largest number of channels one controller handle can manage. Completion and
+ * error callbacks find their channel through a table of this size, so a
+ * channel beyond it would never be reported.
+ */
+#define STM32_CAPI_DMA_MAX_CHANS	16U
+
+/**
  * @enum stm32_capi_dma_data_alignment
  * @brief DMA Data alignment
  */
