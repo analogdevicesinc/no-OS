@@ -398,6 +398,24 @@ uint32_t dma_platform_inject_error(struct capi_dma_chan *chan, uint32_t err);
 #define DMA_STALL_IRQ_IS_PENDING()	\
 	(HAL_NVIC_GetPendingIRQ(SPI_RXDMA_IRQN) != 0U)
 
+/*
+ * The SPI RX channel (DMA2 stream 2) is interrupt-driven and can also do
+ * memory-to-memory, so the BUSY case uses it. Its NVIC line is masked for the
+ * case, which keeps a finished transfer reported as still running.
+ */
+#define DMA_HAS_BUSY_CHAN	1
+#define DMA_IRQ_CHAN_ID		SPI_RXDMA_CH_ID
+#define DMA_IRQ_XFER_EXTRA_INIT	{ .hdma = &(DMA_HandleTypeDef){ \
+					.Instance = DMA2_Stream2 }, \
+				  .ch_num = DMA_CHANNEL_0, \
+				  .mem_increment = true, \
+				  .per_increment = true, \
+				  .mem_data_alignment = CAPI_DMA_DATA_ALIGN_BYTE, \
+				  .per_data_alignment = CAPI_DMA_DATA_ALIGN_BYTE, \
+				  .dma_mode = CAPI_DMA_NORMAL_MODE, \
+				  .trig = NULL }
+#define DMA_IRQ_MASK()		HAL_NVIC_DisableIRQ(SPI_RXDMA_IRQN)
+
 /* Largest buffer the DMA sizes sweep / increment cases allocate (bytes). */
 #define DMA_MAX_XFER_SIZE	256U
 
