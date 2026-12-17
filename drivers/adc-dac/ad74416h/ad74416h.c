@@ -538,6 +538,19 @@ int ad74416h_get_temp(struct ad74416h_desc *desc, uint32_t ch, uint16_t *temp)
 }
 
 /**
+ * @brief Get the channel initialization time of an operation mode.
+ * @param ch_func - The operation mode.
+ * @return The time in microseconds.
+ */
+static uint32_t ad74416h_ch_func_delay_us(enum ad74416h_op_mode ch_func)
+{
+	if (ch_func == AD74416H_CURRENT_OUT_HART)
+		return AD74416H_CH_FUNC_HART_DELAY_US;
+
+	return AD74416H_CH_FUNC_DELAY_US;
+}
+
+/**
  * @brief Set the operation mode for a specific channel
  * @param desc - The device structure.
  * @param ch - The channel index.
@@ -577,7 +590,7 @@ int ad74416h_set_channel_function(struct ad74416h_desc *desc,
 		return ret;
 
 	/* Datasheet delay required before transition to new desired mode */
-	no_os_udelay(200);
+	no_os_udelay(AD74416H_CH_FUNC_DELAY_US);
 
 	ret = ad74416h_reg_update(desc, AD74416H_CH_FUNC_SETUP(ch),
 				  AD74416H_CH_FUNC_SETUP_MSK, ch_func);
@@ -587,7 +600,7 @@ int ad74416h_set_channel_function(struct ad74416h_desc *desc,
 	desc->channel_configs[ch].function = ch_func;
 
 	/* Datasheet delay required before updating the new DAC code */
-	no_os_udelay(200);
+	no_os_udelay(ad74416h_ch_func_delay_us(ch_func));
 
 	return 0;
 }
