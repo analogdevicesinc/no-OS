@@ -314,6 +314,8 @@ void i2c_platform_set_target_handle(struct capi_i2c_controller_handle *handle);
 #define DMA_OPS			&stm32_capi_dma_ops
 #define DMA_IDENTIFIER		0U
 #define DMA_NUM_CHANS		3U
+/* Most channels one controller handle accepts; init rejects more. */
+#define DMA_MAX_CHANS		STM32_CAPI_DMA_MAX_CHANS
 #define DMA_XFER_EXTRA_TYPE	struct stm32_dma_chan_extra_config
 #define DMA_XFER_EXTRA_INIT	{ .hdma = &(DMA_HandleTypeDef){ \
 					.Instance = DMA2_Stream0 }, \
