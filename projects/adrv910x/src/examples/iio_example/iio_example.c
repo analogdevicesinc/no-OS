@@ -22,6 +22,7 @@
 #include "iio_app.h"
 #include "iio_axi_adc.h"
 #include "iio_axi_dac.h"
+#include "iio_adrv910x.h"
 #include "xilinx_uart.h"
 
 static uint16_t adc_buffers[ADRV910X_RX_MAX][ADC_BUFFER_SAMPLES *
@@ -50,9 +51,12 @@ static int32_t iio_run(struct adrv910x_rf_phy *phy)
 {
 	struct iio_axi_adc_init_param adc_pars[ADRV910X_RX_MAX] = { 0 };
 	struct iio_data_buffer iio_adc_buffers[ADRV910X_RX_MAX];
-	struct iio_app_device app_devices[ADRV910X_CHAN_MAX] = { 0 };
+	/* One device per port, plus the transceiver itself */
+	struct iio_app_device app_devices[ADRV910X_CHAN_MAX + 1] = { 0 };
+	struct iio_adrv910x_init_param phy_par = { .adrv910x_phy = phy };
+	struct iio_device *iio_descs[ADRV910X_CHAN_MAX + 1];
 	struct iio_axi_adc_desc *adcs[ADRV910X_RX_MAX];
-	struct iio_device *iio_descs[ADRV910X_CHAN_MAX];
+	struct iio_adrv910x_desc *phy_desc = NULL;
 	struct iio_axi_dac_init_param dac_par = { 0 };
 	struct iio_data_buffer iio_dac_buffer;
 	struct iio_axi_dac_desc *dac = NULL;
@@ -130,17 +134,29 @@ static int32_t iio_run(struct adrv910x_rf_phy *phy)
 		n++;
 	}
 
+	ret = iio_adrv910x_init(&phy_desc, &phy_par);
+	if (ret < 0)
+		goto error_dac;
+
+	iio_adrv910x_get_dev_descriptor(phy_desc, &iio_descs[n]);
+	app_devices[n].name = (char *)"adrv9104";
+	app_devices[n].dev = phy;
+	app_devices[n].dev_descriptor = iio_descs[n];
+	n++;
+
 	app_init_param.devices = app_devices;
 	app_init_param.nb_devices = n;
 	app_init_param.uart_init_params = iio_uart_ip;
 
 	ret = iio_app_init(&app, app_init_param);
 	if (ret)
-		goto error_dac;
+		goto error_phy;
 
 	ret = iio_app_run(app);
 
 	iio_app_remove(app);
+error_phy:
+	iio_adrv910x_remove(phy_desc);
 error_dac:
 	if (dac)
 		iio_axi_dac_remove(dac);
