@@ -11,7 +11,8 @@ SKIPDIR = -path ./platform -prune -o \
 	-path ./rf-transceiver/talise -prune -o \
 	-path ./rf-transceiver/ad9088 -prune -o	\
 	-path ./net/oa_tc6 -prune -o \
-	-path ./motor/tmc5240 -prune -o
+	-path ./motor/tmc5240 -prune -o \
+	-path ./capi_axi_core -prune -o
 
 INCLUDES = -I../include/ \
 	 -I../projects/drivers/util/ \
