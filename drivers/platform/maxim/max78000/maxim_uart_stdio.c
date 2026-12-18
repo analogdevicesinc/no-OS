@@ -6,8 +6,10 @@
 ********************************************************************************
  * Copyright (c) 2022-2026 Analog Devices, Inc.
  *
- * SPDX-License-Identifier: BSD-3-Clause
+ * SPDX-License-Identifier: Apache-2.0
 *******************************************************************************/
+
+// TEST: change license identifier
 
 #include <errno.h>
 #include <stdint.h>

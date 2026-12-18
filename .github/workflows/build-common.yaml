@@ -130,3 +130,22 @@ jobs:
           pr-id: ${{ github.event.number }}
           fail-on-findings: false
           generate-pr-report: true
+  check-license:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+        with:
+          fetch-depth: 0
+      - name: Check license
+        uses: analogdevicesinc/shared-actions/copyright-license-check@1f68898b7512a9034fb9ed21e2daee459b53a73c  # test
+        with:
+          fail-on-missing: true
+          full-scan: false
+          file-extensions: c,h,cpp,py,sh
+          ignore-file: ${{ github.workspace }}/.github/config/.copyrightignore
+          copyright-holder: 'Analog Devices'
+          pr-comment: true
+          valid-licenses: 'BSD-3-Clause'
+          warn-on: 'invalid-license'
