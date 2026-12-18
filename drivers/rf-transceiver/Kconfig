@@ -57,6 +57,11 @@ config RF_TRANSCEIVER_ADRV910X
 	bool "Enable ADRV910X (Niue) RF transceiver driver"
 	default n
 
+config RF_TRANSCEIVER_IIO_ADRV910X
+	select RF_TRANSCEIVER_ADRV910X
+	bool "Enable ADRV910X (Niue) IIO driver"
+	default n
+
 config RF_TRANSCEIVER_ADRV9009
 	select GPIO
 	bool "Enable ADRV9009 RF transceiver driver"
