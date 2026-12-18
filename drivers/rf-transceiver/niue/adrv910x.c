@@ -1569,6 +1569,15 @@ int adrv910x_api_version_get(struct adrv910x_rf_phy *phy,
 	return api_call(phy, adi_adrv910x_apiVersion_get, version);
 }
 
+int adrv910x_stream_version_get(struct adrv910x_rf_phy *phy,
+				adi_adrv910x_StreamVersion_t *version)
+{
+	if (!phy || !version)
+		return -EINVAL;
+
+	return api_call(phy, adi_adrv910x_Stream_Version, version);
+}
+
 int adrv910x_rx_agc_get(struct adrv910x_rf_phy *phy, uint32_t port,
 			adi_adrv910x_GainControlCfg_t *agc)
 {
