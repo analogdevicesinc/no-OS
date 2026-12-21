@@ -69,9 +69,10 @@ no_os_include_dir_recurse_ifdef(CONFIG_RF_TRANSCEIVER_ADRV9002
 if(CONFIG_RF_TRANSCEIVER_ADRV910X)
     file(GLOB_RECURSE _niue_sources ${CMAKE_CURRENT_SOURCE_DIR}/niue/*.c)
     list(FILTER _niue_sources EXCLUDE REGEX
-        "_[pP][sS]2\\.c$|/platforms/adi_platform\\.c$")
+        "_[pP][sS]2\\.c$|/platforms/adi_platform\\.c$|/iio_adrv910x\\.c$")
     target_sources(no-os PRIVATE ${_niue_sources})
 endif()
+no_os_sources_ifdef(CONFIG_RF_TRANSCEIVER_IIO_ADRV910X ${CMAKE_CURRENT_SOURCE_DIR}/niue/iio_adrv910x.c)
 no_os_include_dir_recurse_ifdef(CONFIG_RF_TRANSCEIVER_ADRV910X
     ${CMAKE_CURRENT_SOURCE_DIR}/niue)
 

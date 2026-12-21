@@ -661,3 +661,104 @@ int adrv910x_intf_tuning(struct adrv910x_rf_phy *phy)
 
 	return 0;
 }
+
+static int adrv910x_ssi_port_check(const struct adrv910x_rf_phy *phy,
+				   uint32_t port)
+{
+	if (!phy || port >= ADRV910X_CHAN_MAX || !phy->channels[port])
+		return -EINVAL;
+
+	if (!phy->channels[port]->enabled)
+		return -ENODEV;
+
+	return 0;
+}
+
+int adrv910x_ssi_test_mode_set(struct adrv910x_rf_phy *phy, uint32_t port,
+			       adi_adrv910x_SsiTestModeData_e mode,
+			       uint32_t pattern)
+{
+	const struct adrv910x_chan *chan;
+	const ssiConfig_t *ssi;
+	int ret;
+
+	ret = adrv910x_ssi_port_check(phy, port);
+	if (ret)
+		return ret;
+
+	chan = phy->channels[port];
+	ssi = adrv910x_port_ssi(phy, port);
+
+	if (port == ADRV910X_TX) {
+		adi_adrv910x_TxSsiTestModeCfg_t cfg = {
+			.testData = mode,
+			.fixedDataPatternToCheck = pattern,
+		};
+
+		ret = api_call(phy, adi_adrv910x_Ssi_Tx_TestMode_Configure,
+			       chan->number, ssi->ssiType,
+			       ssi->ssiDataFormatSel, &cfg);
+		if (ret)
+			return ret;
+
+		phy->tx_channel.ssi_test_cfg = cfg;
+	} else {
+		adi_adrv910x_RxSsiTestModeCfg_t cfg = {
+			.testData = mode,
+			.fixedDataPatternToTransmit = pattern,
+		};
+
+		ret = api_call(phy, adi_adrv910x_ssi_Rx_TestMode_Configure,
+			       chan->number, ssi->ssiType,
+			       ssi->ssiDataFormatSel, &cfg);
+		if (ret)
+			return ret;
+	}
+
+	phy->channels[port]->ssi_test_mode = mode;
+	phy->channels[port]->ssi_test_pattern = pattern;
+
+	return 0;
+}
+
+int adrv910x_ssi_test_mode_status_get(struct adrv910x_rf_phy *phy,
+				      adi_adrv910x_TxSsiTestModeStatus_t *status)
+{
+	const struct adrv910x_chan *chan;
+	const ssiConfig_t *ssi;
+	int ret;
+
+	if (!status)
+		return -EINVAL;
+
+	ret = adrv910x_ssi_port_check(phy, ADRV910X_TX);
+	if (ret)
+		return ret;
+
+	chan = phy->channels[ADRV910X_TX];
+	ssi = adrv910x_port_ssi(phy, ADRV910X_TX);
+
+	return api_call(phy, adi_adrv910x_Ssi_Tx_TestMode_Status_Inspect,
+			chan->number, ssi->ssiType, ssi->ssiDataFormatSel,
+			&phy->tx_channel.ssi_test_cfg, status);
+}
+
+int adrv910x_ssi_loopback_set(struct adrv910x_rf_phy *phy, uint32_t port,
+			      bool enable)
+{
+	int ret;
+
+	ret = adrv910x_ssi_port_check(phy, port);
+	if (ret)
+		return ret;
+
+	ret = api_call(phy, adi_adrv910x_Ssi_Loopback_Set,
+		       phy->channels[port]->number,
+		       &phy->device_profile->profilePS1, enable);
+	if (ret)
+		return ret;
+
+	phy->channels[port]->ssi_loopback = enable;
+
+	return 0;
+}

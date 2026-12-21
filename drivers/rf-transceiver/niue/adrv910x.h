@@ -24,6 +24,7 @@
 #include "adi_adrv910x_radio_types.h"
 #include "adi_adrv910x_ssi_types.h"
 #include "device_profile_ssi_t.h"
+#include "adi_adrv910x_stream_types.h"
 
 #include "no_os_platform.h"
 #include "no_os_gpio.h"
@@ -60,6 +61,10 @@ struct adrv910x_chan {
 	LoId_e lo;
 	bool enabled;
 	uint8_t idx;
+	/* Last SSI test mode, pattern and loopback state set on the port */
+	adi_adrv910x_SsiTestModeData_e ssi_test_mode;
+	uint32_t ssi_test_pattern;
+	bool ssi_loopback;
 };
 
 struct adrv910x_rx {
@@ -71,6 +76,8 @@ struct adrv910x_tx {
 	struct adrv910x_chan channel;
 	bool dac_boost_en;
 	bool txnb;
+	/* Last TX SSI test mode, used to check the received pattern */
+	adi_adrv910x_TxSsiTestModeCfg_t ssi_test_cfg;
 };
 
 struct adrv910x_rf_phy {
@@ -243,6 +250,15 @@ int adrv910x_ssi_delays_set(struct adrv910x_rf_phy *phy,
 			    adi_adrv910x_SsiCalibrationCfg_t *delays);
 int adrv910x_ssi_delays_get(struct adrv910x_rf_phy *phy,
 			    adi_adrv910x_SsiCalibrationCfg_t *delays);
+int adrv910x_stream_version_get(struct adrv910x_rf_phy *phy,
+				adi_adrv910x_StreamVersion_t *version);
+int adrv910x_ssi_test_mode_set(struct adrv910x_rf_phy *phy, uint32_t port,
+			       adi_adrv910x_SsiTestModeData_e mode,
+			       uint32_t pattern);
+int adrv910x_ssi_test_mode_status_get(struct adrv910x_rf_phy *phy,
+				      adi_adrv910x_TxSsiTestModeStatus_t *status);
+int adrv910x_ssi_loopback_set(struct adrv910x_rf_phy *phy, uint32_t port,
+			      bool enable);
 
 /* AXI cores interface, adrv910x_conv.c */
 int adrv910x_axi_ssi_configure(struct adrv910x_rf_phy *phy);
