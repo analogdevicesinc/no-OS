@@ -24,7 +24,7 @@ config SWITCH_IIO_ADG2128
 config SWITCH_ADGM3121
 	depends on SPI
 	select GPIO
-	bool "Enable ADGM3121 switch driver"
+	bool "Enable ADGM3121/ADGM3053/ADGM1144/ADGM1121 switch driver"
 	default n
 
 config SWITCH_ADGS6414D

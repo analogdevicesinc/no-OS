@@ -1,5 +1,5 @@
-ADGM3144/ADGM3121/ADGM3053 MEMS Switch Driver
-===============================================
+ADGM3144/ADGM3121/ADGM3053/ADGM1144/ADGM1121 MEMS Switch Driver
+=================================================================
 
 Supported Devices
 -----------------
@@ -7,15 +7,20 @@ Supported Devices
 * `ADGM3144 <https://www.analog.com/ADGM3144>`_ - SP4T Switch
 * `ADGM3121 <https://www.analog.com/ADGM3121>`_ - DPDT Switch
 * `ADGM3053 <https://www.analog.com/ADGM3053>`_ - 4-Channel Crossover Switch
+* `ADGM1144 <https://www.analog.com/ADGM1144>`_ - SP4T Switch
+* `ADGM1121 <https://www.analog.com/ADGM1121>`_ - DPDT Switch
 
 Overview
 --------
 
-The ADGM3144, ADGM3121, and ADGM3053 are 3mm x 3mm MEMS switches:
+The ADGM3144, ADGM3121, ADGM3053, ADGM1144, and ADGM1121 are MEMS switches
+(ADGM3xxx in 3mm x 3mm packages, ADGM11xx in 5mm x 4mm LGA packages):
 
 * **ADGM3144**: Single-Pole Four-Throw (SP4T) switch with RF1-4 ports connected to RFC, DC to 23 GHz
 * **ADGM3121**: Dual-Pole Dual-Throw (DPDT) switch with RF1A/1B, RF2A/2B ports connected to RFCA/RFCB, DC to 23 GHz
 * **ADGM3053**: 4-Channel Crossover switch with S1-S4/D1-D4 port switch paths and S-to-S crossover paths, DC to 14 GHz
+* **ADGM1144**: Single-Pole Four-Throw (SP4T) switch with RF1-4 ports connected to RFC, DC to 18 GHz
+* **ADGM1121**: Dual-Pole Dual-Throw (DPDT) switch with RF1A/1B, RF2A/2B ports connected to RFCA/RFCB, DC to 18 GHz
 
 This driver supports all devices and control modes:
 
@@ -23,7 +28,7 @@ This driver supports all devices and control modes:
 2. **SPI Mode**: Control via SPI interface with register access
 
 Key Features:
-- DC to 14/23 GHz frequency range (device dependent)
+- DC to 14/18/23 GHz frequency range (device dependent)
 - Low insertion loss: -0.5 dB (typical) at 6 GHz
 - High isolation: -22 dB (typical) at 6 GHz
 - Fast switching time: 200 µs (typical)
@@ -111,11 +116,15 @@ Basic Usage
     // ADGM3144: Enable switch 1 (RF1 to RFC)
     // ADGM3121: Enable switch 1 (RF1A to RFCA)
     // ADGM3053: Enable switch 1 (S1 to D1)
+    // ADGM1144: Enable switch 1 (RF1 to RFC)
+    // ADGM1121: Enable switch 1 (RF1A to RFCA)
     ret = adgm3121_set_switch_state(dev, ADGM3121_SW1, ADGM3121_ENABLE);
 
     // ADGM3144: Disable switch 2 (RF2 to RFC)
     // ADGM3121: Disable switch 2 (RF2A to RFCA)
     // ADGM3053: Disable switch 2 (S2 to D2)
+    // ADGM1144: Disable switch 2 (RF2 to RFC)
+    // ADGM1121: Disable switch 2 (RF2A to RFCA)
     ret = adgm3121_set_switch_state(dev, ADGM3121_SW2, ADGM3121_DISABLE);
     
     // Check switch state
@@ -200,6 +209,16 @@ Hardware Configuration
 | CS       | SPI chip select                  | SPI chip select                    | SPI chip select                    |
 +----------+----------------------------------+------------------------------------+------------------------------------+
 
+**ADGM1144/ADGM1121 pin notes:**
+
+- The SPI pins are shared with the parallel inputs: IN1/SDI, IN2/CS,
+  IN3/SCLK and IN4/SDO. The PIN/SPI pin selects the active interface.
+- EXTD_EN low (normal operation) enables the internal 10 MHz oscillator
+  that drives the charge pump. Setting it high requires 80 V to be supplied
+  externally on VCP.
+- The switch data register bit layout is identical to ADGM3121:
+  SW1_EN to SW4_EN in bits 0 to 3 and INTERNAL_ERROR in bits 7:6.
+
 **External Components:**
 
 - 0.1 µF decoupling capacitor on VDD (rated ≥16V)
@@ -229,6 +248,13 @@ Performance Specifications
 | Max DC Current            | 200                 | 200                 | mA       |
 +---------------------------+---------------------+---------------------+----------+
 
+ADGM1144/ADGM1121 specifications (DC to 18 GHz, 1.9 Ω typical on resistance,
+200 µs typical switching time, 33 dBm maximum RF power, 200 mA maximum DC
+current) are given in the respective data sheets. The power-up time is
+4 ms typical and 5 ms maximum. After power-up or a hardware reset (power
+cycling VDD), allow at least 10 µs before issuing any SPI command and keep
+VDD stable during this time.
+
 API Reference
 ~~~~~~~~~~~~~
 
@@ -257,7 +283,7 @@ Troubleshooting
 
 **Common Issues:**
 
-1. **Switch not responding:** Check VDD supply (3.0-3.6V) and wait for power-up (45 ms for ADGM3144/ADGM3121, 5 ms for ADGM3053)
+1. **Switch not responding:** Check VDD supply (3.0-3.6V) and wait for power-up (45 ms for ADGM3144/ADGM3121, 5 ms for ADGM3053/ADGM1144/ADGM1121)
 2. **SPI communication failure:** Verify SPI mode, speed (≤10MHz), and CS timing
 3. **High insertion loss:** Check for proper grounding and 50Ω terminations
 4. **Internal errors:** Use ``adgm3121_check_internal_error()`` to diagnose

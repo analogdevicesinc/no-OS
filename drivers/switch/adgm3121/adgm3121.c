@@ -480,10 +480,20 @@ int adgm3121_init(struct adgm3121_dev **device,
 	}
 
 	/* Wait for power-up time */
-	if (dev->type == ID_ADGM3053)
+	switch (dev->type) {
+	case ID_ADGM3053:
 		no_os_mdelay(ADGM3053_POWER_UP_TIME_MS);
-	else
+		break;
+	case ID_ADGM1144:
+		no_os_mdelay(ADGM1144_POWER_UP_TIME_MS);
+		break;
+	case ID_ADGM1121:
+		no_os_mdelay(ADGM1121_POWER_UP_TIME_MS);
+		break;
+	default:
 		no_os_mdelay(ADGM3121_POWER_UP_TIME_MS);
+		break;
+	}
 
 	/* Reset all switches to off state */
 	ret = adgm3121_reset_switches(dev);
