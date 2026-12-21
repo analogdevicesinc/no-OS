@@ -1,5 +1,5 @@
 /***************************************************************************//**
- *   @file   altera/main.c
+ *   @file   main.c
  *   @brief  Nios V hello_world example.
  *   @author Aurel Miron (aurel.miron@analog.com)
 ********************************************************************************

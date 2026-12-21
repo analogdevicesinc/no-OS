@@ -1,5 +1,5 @@
 /***************************************************************************//**
- *   @file   altera/parameters.h
+ *   @file   parameters.h
  *   @brief  Definitions specific to Nios V hello_world example.
  *   @author Aurel Miron (aurel.miron@analog.com)
 ********************************************************************************
