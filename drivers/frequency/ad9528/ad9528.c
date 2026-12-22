@@ -650,6 +650,7 @@ static int ad9528_jesd204_clks_sync(struct jesd204_dev *jdev,
 }
 
 static const struct jesd204_dev_data jesd204_ad9528_init = {
+	.sizeof_priv = sizeof(struct ad9528_jesd204_priv),
 	.sysref_cb = ad9528_jesd204_sysref,
 	.state_ops = {
 		[JESD204_OP_LINK_SUPPORTED] = {

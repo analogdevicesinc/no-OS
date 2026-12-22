@@ -1404,6 +1404,7 @@ static int hmc7044_jesd204_link_pre_setup(struct jesd204_dev *jdev,
 }
 
 static const struct jesd204_dev_data jesd204_hmc7044_init = {
+	.sizeof_priv = sizeof(struct hmc7044_jesd204_priv),
 	.sysref_cb = hmc7044_jesd204_sysref,
 	.state_ops = {
 		[JESD204_OP_LINK_SUPPORTED] = {
@@ -1603,6 +1604,7 @@ int32_t hmc7044_remove(struct hmc7044_dev *device)
 {
 	int32_t ret;
 
+	jesd204_dev_unregister(device->jdev);
 	ret = no_os_spi_remove(device->spi_desc);
 	no_os_free(device->channels);
 	no_os_free(device);

@@ -47,6 +47,7 @@ static int mcs_gpio_jesd204_clks_sync2(struct jesd204_dev *jdev,
 }
 
 static const struct jesd204_dev_data jesd204_mcs_gpio_init = {
+	.sizeof_priv = sizeof(struct mcs_gpio_jesd204_priv),
 	.state_ops = {
 		[JESD204_OP_CLK_SYNC_STAGE2] = {
 			.per_device = mcs_gpio_jesd204_clks_sync2,
@@ -109,6 +110,7 @@ int32_t mcs_gpio_remove(struct mcs_gpio_dev *device)
 {
 	int32_t ret;
 
+	jesd204_dev_unregister(device->jdev);
 	ret = no_os_gpio_remove(device->gpio_req);
 	no_os_free(device);
 
