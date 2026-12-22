@@ -1132,6 +1132,9 @@ err:
 #ifdef CONFIG_ALTERA_PLATFORM_NIOSV
 	no_os_gpio_remove(jesd->refclk_ready);
 #endif
+	no_os_gpio_remove(jesd->gt_reset_pll);
+	no_os_gpio_remove(jesd->gt_reset_dp);
+	no_os_gpio_remove(jesd->gt_reset_done);
 	no_os_free(jesd);
 
 	return ret;
@@ -1147,6 +1150,10 @@ int32_t axi_jesd204_rx_remove(struct axi_jesd204_rx *jesd)
 #ifdef CONFIG_ALTERA_PLATFORM_NIOSV
 	no_os_gpio_remove(jesd->refclk_ready);
 #endif
+	jesd204_dev_unregister(jesd->jdev);
+	no_os_gpio_remove(jesd->gt_reset_pll);
+	no_os_gpio_remove(jesd->gt_reset_dp);
+	no_os_gpio_remove(jesd->gt_reset_done);
 	no_os_free(jesd);
 
 	return 0;
