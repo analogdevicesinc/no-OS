@@ -1611,6 +1611,7 @@ int32_t ad9081_remove(struct ad9081_phy *dev)
 {
 	int32_t ret;
 
+	jesd204_dev_unregister(dev->jdev);
 	ret = no_os_gpio_remove(dev->gpio_reset);
 	ret += no_os_spi_remove(dev->spi_desc);
 	no_os_free(dev);
