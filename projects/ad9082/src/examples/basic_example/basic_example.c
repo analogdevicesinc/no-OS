@@ -275,7 +275,7 @@ int example_main(void)
 	status = jesd204_fsm_start(topology, JESD204_LINKS_ALL);
 	if (status) {
 		printf("jesd204_fsm_start() error: %" PRId32 "\n", status);
-		goto error_phy;
+		goto error_topology;
 	}
 
 	axi_jesd204_rx_watchdog(rx_jesd);
@@ -286,7 +286,7 @@ int example_main(void)
 	status = axi_dac_init(&tx_dac, &tx_dac_init);
 	if (status != 0) {
 		printf("axi_dac_init() error: %" PRId32 "\n", status);
-		goto error_phy;
+		goto error_topology;
 	}
 
 	status = axi_adc_init(&rx_adc, &rx_adc_init);
@@ -314,12 +314,15 @@ error_adc:
 	axi_adc_remove(rx_adc);
 error_dac:
 	axi_dac_remove(tx_dac);
+error_topology:
+	jesd204_topology_remove(topology);
 error_phy:
 	while (i--)
 		ad9081_remove(phy[i]);
 	axi_jesd204_tx_remove(tx_jesd);
 	axi_jesd204_rx_remove(rx_jesd);
 error_clk:
+	no_os_clk_remove(app_clk[0].clk_desc);
 	hmc7044_remove(hmc7044_dev);
 
 	if (status)
