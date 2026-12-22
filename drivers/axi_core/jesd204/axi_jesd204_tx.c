@@ -967,6 +967,9 @@ int32_t axi_jesd204_tx_init(struct axi_jesd204_tx **jesd204,
 	return 0;
 
 err:
+	no_os_gpio_remove(jesd->gt_reset_pll);
+	no_os_gpio_remove(jesd->gt_reset_dp);
+	no_os_gpio_remove(jesd->gt_reset_done);
 	no_os_free(jesd);
 
 	return ret;
@@ -979,6 +982,10 @@ err:
  */
 int32_t axi_jesd204_tx_remove(struct axi_jesd204_tx *jesd)
 {
+	jesd204_dev_unregister(jesd->jdev);
+	no_os_gpio_remove(jesd->gt_reset_pll);
+	no_os_gpio_remove(jesd->gt_reset_dp);
+	no_os_gpio_remove(jesd->gt_reset_done);
 	no_os_free(jesd);
 
 	return 0;
