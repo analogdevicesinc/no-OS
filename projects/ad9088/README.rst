@@ -670,8 +670,10 @@ ADF4030 not answering on SPI.
    libiio to open. A pseudo-terminal does not work either, because the libiio
    serial backend fails on it with ``Invalid argument (22)``. Use a
    byte-transparent bridge that opens the JTAG Atlantic endpoint
-   (``libjtag_atlantic.so`` from Quartus) and serves it on TCP port 30431,
-   then connect with the network backend:
+   (``libjtag_atlantic.so`` from Quartus) and serves it on TCP port 30431:
+   ``tools/scripts/platform/altera/iiod_jtag_tcp.cpp``, built and run as
+   described in ``tools/scripts/platform/altera/README.md``. Then connect with
+   the network backend:
 
    .. code-block:: bash
 

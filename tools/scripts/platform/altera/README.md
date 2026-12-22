@@ -1,10 +1,11 @@
-# Altera (Nios V) capture & plot scripts
+# Altera (Nios V) host-side tools
 
-Data-acquisition helpers for the Agilex 5 / Nios V no-OS builds — the counterpart of
-`tools/scripts/platform/xilinx/`. They read a capture buffer out
+Host helpers for the Agilex 5 / Nios V no-OS builds — the counterpart of
+`tools/scripts/platform/xilinx/`. The capture scripts read a capture buffer out
 of on-chip memory over the **JTAG-to-Avalon master** using System Console, without
 the Nios V CPU's involvement: the buffer stays in on-chip memory after the
 application has finished, until the FPGA is reprogrammed or power-cycled.
+`iiod_jtag_tcp.cpp` lets IIO clients reach an IIOD running over the JTAG-UART.
 
 > **Why System Console and not a gdb server?** On WSL2 the `ash-riscv-gdb-server`
 > path cannot lock the USB-Blaster over usbip. System Console is jtagd-based and
@@ -89,3 +90,35 @@ python3 tools/scripts/platform/altera/plot_loopback.py \
         --tx dma_test/tx --rx dma_test/rx --out dma_test/zoom.png
 ```
 
+## `iiod_jtag_tcp.cpp` — IIO clients over the JTAG-UART
+
+On Agilex 5 the IIO example's IIOD runs over the Nios V JTAG-UART, which the host
+reaches only through Intel JTAG Atlantic (`libjtag_atlantic.so` from Quartus):
+there is no `/dev/ttyUSB*` node, `juart-terminal` corrupts the binary IIOD
+framing, and libiio's serial backend rejects a pseudo-terminal. This bridge opens
+the JTAG-UART and serves its raw bytes on `127.0.0.1:30431`, so osc and the libiio
+tools connect with the network backend.
+
+Build once (`QUARTUS` is the `quartus/` directory of the Quartus Pro install):
+
+```bash
+g++ -O2 -Wall -o iiod_jtag_tcp tools/scripts/platform/altera/iiod_jtag_tcp.cpp \
+    -L$QUARTUS/linux64 -Wl,-rpath-link,$QUARTUS/../qcore/linux64 \
+    -ljtag_atlantic
+```
+
+Program the FPGA and download the IIO example ELF, do **not** open
+`juart-terminal`, then:
+
+```bash
+LD_LIBRARY_PATH=$QUARTUS/linux64:$QUARTUS/../qcore/linux64 \
+    ./iiod_jtag_tcp [--cable c] [--device n] [--instance n] [--port p]
+
+osc -u ip:127.0.0.1          # once the example prints "Running IIOD server..."
+iio_info -u ip:127.0.0.1
+```
+
+`--cable`, `--device` and `--instance` select the JTAG-UART as `juart-terminal`
+does (default: the first one found; with more than one cable, pass `--cable 1`).
+One client is served at a time; it prints the byte counts when a client
+disconnects.
