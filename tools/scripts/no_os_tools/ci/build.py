@@ -164,6 +164,26 @@ def blacklist_url(base_url, name):
     return urlunsplit(parts._replace(path=parts.path.rstrip("/") + "/" + name))
 
 
+def altera_board_env(board, environ=None):
+    """Environment for building an Altera board, or None to inherit it.
+
+    CI may prepare one BSP per board, exported as ALTERA_BSP_DIR_<BOARD> and
+    ALTERA_BSP_LIB_<BOARD>. When they are set for this board they replace the
+    default ALTERA_BSP_DIR / ALTERA_BSP_LIB.
+    """
+    environ = os.environ if environ is None else environ
+    suffix = "_" + board.upper().replace("-", "_")
+    if not environ.get("ALTERA_BSP_DIR" + suffix):
+        return None
+    env = dict(environ)
+    for name in ("ALTERA_BSP_DIR", "ALTERA_BSP_LIB"):
+        if env.get(name + suffix):
+            env[name] = env[name + suffix]
+        else:
+            env.pop(name, None)
+    return env
+
+
 def split_hdl_branch(hdl_branch):
     """Split ``branch[/YYYY_mm_dd-HH_MM_SS]`` into (branch, timestamp-or-None)."""
     match = TIMESTAMP_RE.search(hdl_branch)
@@ -422,11 +442,12 @@ class CiRun:
             cmd.extend(["--hardware", hardware_file])
         return cmd
 
-    def _run_build(self, cmd, timeout):
+    def _run_build(self, cmd, timeout, env=None):
         if self.runner is not None:
             return self.runner(cmd, timeout)
         result = subprocess.run(cmd, stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL, timeout=timeout)
+                                stderr=subprocess.DEVNULL, timeout=timeout,
+                                env=env)
         return result.returncode == 0
 
     def _xilinx_hardware(self, combo, builds_dir):
@@ -544,7 +565,8 @@ class CiRun:
             timeout = XILINX_BUILD_TIMEOUT if platform == "xilinx" else BUILD_TIMEOUT
             reason = "build failed"
             try:
-                success = self._run_build(cmd, timeout)
+                env = altera_board_env(board) if platform == "altera" else None
+                success = self._run_build(cmd, timeout, env)
             except subprocess.TimeoutExpired:
                 success = False
                 reason = "timed out after %d s" % timeout

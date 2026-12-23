@@ -77,6 +77,22 @@ def test_blacklist_url_keeps_query():
         "https://x/api/contents/dir/b.txt?ref=main"
 
 
+def test_altera_board_env():
+    base = {"PATH": "/bin", "ALTERA_BSP_DIR": "/generic/bsp",
+            "ALTERA_BSP_LIB": "/generic/lib.a"}
+    assert cib.altera_board_env("altera", base) is None
+    per_board = dict(base, ALTERA_BSP_DIR_AGILEX5="/a5e/bsp",
+                     ALTERA_BSP_LIB_AGILEX5="/a5e/lib.a")
+    env = cib.altera_board_env("agilex5", per_board)
+    assert env["ALTERA_BSP_DIR"] == "/a5e/bsp"
+    assert env["ALTERA_BSP_LIB"] == "/a5e/lib.a"
+    assert env["PATH"] == "/bin"
+    # Without a per-board library the generic one must not be used.
+    env = cib.altera_board_env("agilex5",
+                               dict(base, ALTERA_BSP_DIR_AGILEX5="/a5e/bsp"))
+    assert "ALTERA_BSP_LIB" not in env
+
+
 def test_split_hdl_branch():
     assert cib.split_hdl_branch("main") == ("main", None)
     assert cib.split_hdl_branch("hdl_2023_r2/2024_01_02-03_04_05") == (
