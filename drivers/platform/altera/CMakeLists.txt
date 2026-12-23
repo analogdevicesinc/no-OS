@@ -4,6 +4,10 @@ endif()
 
 target_compile_definitions(no-os PRIVATE CONFIG_ALTERA_PLATFORM_NIOSV=1)
 
+# The Avalon driver headers (altera_spi.h, altera_gpio.h, ...) are included
+# from project parameters.h files in other directories.
+target_include_directories(no-os PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
 # altera_delay.c and altera_axi_io.c are used unconditionally by the platform.
 # altera_axi_io.c provides no_os_axi_io_read/write, needed by every axi_core
 # driver (axi_dmac, spi_engine, axi_adc_core, ...).
@@ -18,3 +22,10 @@ target_sources(no-os PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/altera_axi_io.c)
 no_os_sources_ifdef(CONFIG_GPIO_ALTERA ${CMAKE_CURRENT_SOURCE_DIR}/altera_gpio.c)
 no_os_sources_ifdef(CONFIG_I2C_ALTERA  ${CMAKE_CURRENT_SOURCE_DIR}/altera_i2c.c)
 no_os_sources_ifdef(CONFIG_SPI_ALTERA  ${CMAKE_CURRENT_SOURCE_DIR}/altera_spi.c)
+
+# JTAG-UART + core-local interrupt controller drivers. The UART is the IIOD
+# transport; the IRQ driver wraps the BSP HAL alt_ic_*/alt_irq_* API. Both
+# reference generated BSP HAL headers (sys/alt_irq.h) that only exist in a Nios V
+# BSP, so they are opt-in like the other Avalon drivers.
+no_os_sources_ifdef(CONFIG_IRQ_ALTERA  ${CMAKE_CURRENT_SOURCE_DIR}/altera_irq.c)
+no_os_sources_ifdef(CONFIG_UART_ALTERA ${CMAKE_CURRENT_SOURCE_DIR}/altera_uart.c)

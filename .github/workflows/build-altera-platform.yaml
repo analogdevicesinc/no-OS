@@ -105,6 +105,19 @@ jobs:
         shell: bash
         run: |
           .github/scripts/altera-prepare-bsp.sh
+      - name: Prepare AD9084-EBZ Nios V BSP
+        # The agilex5 board (ad9088 project) runs on the ADI nios_a5e HDL
+        # design, not on the reference design above. Its BSP is exported as
+        # ALTERA_BSP_{DIR,LIB}_AGILEX5 and used only for that board.
+        shell: bash
+        run: |
+          .github/scripts/altera-prepare-bsp.sh
+        env:
+          ALTERA_DESIGN_NAME: ad9084_ebz-nios_a5e
+          ALTERA_HDL_REPO: https://github.com/analogdevicesinc/hdl.git
+          ALTERA_HDL_COMMIT: 1b0402547fd97a7eac5a824f0bcbb4350744ef69
+          ALTERA_HDL_PROJECT: projects/ad9084_ebz/nios_a5e
+          ALTERA_BSP_ENV_SUFFIX: _AGILEX5
       - name: Building for platform Altera
         shell: sh
         run: |
