@@ -83,12 +83,20 @@ static const struct adf4030_reg_sequence adf4030_reg_defaults[] = {
 int adf4030_spi_write(struct adf4030_dev *dev, uint16_t reg_addr, uint8_t data)
 {
 	uint8_t buff[ADF4030_BUFF_SIZE_BYTES];
+	uint8_t chip_addr;
 	uint16_t cmd;
 
 	if (!dev)
 		return -EINVAL;
 
-	cmd = ADF4030_SPI_WRITE_CMD | ADF4030_CHIP_ADDRESS(dev->chip_addr) | reg_addr;
+	/*
+	 * Registers 0x00 and 0x01 must be written with the address bits cleared,
+	 * independent of the ADDR pins. All devices sharing the chip select
+	 * accept these writes.
+	 */
+	chip_addr = reg_addr <= 0x01 ? 0 : dev->chip_addr;
+
+	cmd = ADF4030_SPI_WRITE_CMD | ADF4030_CHIP_ADDRESS(chip_addr) | reg_addr;
 
 	if (dev->spi_desc->bit_order) {
 		buff[0] = no_os_bit_swap_constant_8(cmd & 0xFF);
@@ -2469,6 +2477,9 @@ int adf4030_init(struct adf4030_dev **dev,
 	struct adf4030_dev *device;
 	int ret;
 
+	if (init_param->chip_addr > ADF4030_CHIP_ADDRESS_MAX)
+		return -EINVAL;
+
 	device = (struct adf4030_dev *)no_os_calloc(1, sizeof(*device));
 	if (!device)
 		return -ENOMEM;
@@ -2483,6 +2494,7 @@ int adf4030_init(struct adf4030_dev **dev,
 	device->vco_freq = init_param->vco_freq;
 	device->ref_div = init_param->ref_div;
 	device->bsync_freq_odiv_a = init_param->bsync_freq;
+	device->chip_addr = init_param->chip_addr;
 	/*
 	 * Mirror the reset value of 0x11 rather than leaving the calloc zero,
 	 * so the shadow is never mistaken for "channel 0 is already selected".
