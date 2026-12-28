@@ -15,6 +15,8 @@
 #include "no_os_list.h"
 #include "uart.h"
 
+// TEST - nothing
+
 /**
  * @brief Struct used to store a (peripheral, callback) pair
  */
