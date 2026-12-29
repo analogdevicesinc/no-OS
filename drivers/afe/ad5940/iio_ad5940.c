@@ -49,15 +49,23 @@ static int ad5940_iio_read_chan_raw(void *device, char *buf, uint32_t len,
 	uint32_t timeout = 100;
 	uint8_t gpio;
 	uint32_t count = 0;
+	int ret;
 
 	AppBiaGetCfg(&pBiaCfg);
-	if (pBiaCfg->bParamsChanged)
-		AppBiaInit(iiodev->ad5940, iiodev->AppBuff, 512);
+	if (pBiaCfg->bParamsChanged) {
+		ret = AppBiaInit(iiodev->ad5940, iiodev->AppBuff, 512);
+		if (ret < 0)
+			return ret;
+	}
 
-	AppBiaCtrl(iiodev->ad5940, BIACTRL_START, 0);
+	ret = AppBiaCtrl(iiodev->ad5940, BIACTRL_START, 0);
+	if (ret < 0)
+		goto error_stop;
 
 	while (timeout > 0) {
-		no_os_gpio_get_value(iiodev->ad5940->gp0_gpio, &gpio);
+		ret = no_os_gpio_get_value(iiodev->ad5940->gp0_gpio, &gpio);
+		if (ret < 0)
+			goto error_stop;
 		if (!gpio)
 			break;
 		no_os_mdelay(1);
@@ -65,12 +73,21 @@ static int ad5940_iio_read_chan_raw(void *device, char *buf, uint32_t len,
 	}
 
 	if (gpio) {
-		AppBiaCtrl(iiodev->ad5940, BIACTRL_STOPNOW, 0);
-		return -ETIMEDOUT;
+		ret = -ETIMEDOUT;
+		goto error_stop;
 	}
 
-	AppBiaISR(iiodev->ad5940, iiodev->AppBuff, &count);
-	AppBiaCtrl(iiodev->ad5940, BIACTRL_STOPNOW, 0);
+	ret = AppBiaISR(iiodev->ad5940, iiodev->AppBuff, &count);
+	if (ret < 0)
+		goto error_stop;
+	if (!count) {
+		ret = -EIO;
+		goto error_stop;
+	}
+
+	ret = AppBiaCtrl(iiodev->ad5940, BIACTRL_STOPNOW, 0);
+	if (ret < 0)
+		return ret;
 
 	signExtend18To32(iiodev->AppBuff, count);
 
@@ -106,6 +123,11 @@ static int ad5940_iio_read_chan_raw(void *device, char *buf, uint32_t len,
 						(int32_t *)iiodev->AppBuff);
 		}
 	}
+
+error_stop:
+	AppBiaCtrl(iiodev->ad5940, BIACTRL_STOPNOW, 0);
+
+	return ret;
 }
 
 int ad5940_iio_get_attr(void *device, char *buf, uint32_t len,
