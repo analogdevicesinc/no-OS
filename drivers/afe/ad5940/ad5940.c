@@ -633,18 +633,13 @@ static int AD5940_FIFORd_Fast(struct no_os_spi_desc *spi, uint32_t *pBuffer,
 	uint32_t i = 0;
 	uint32_t s = 0;
 
-	if (!iobuf_alloc_sz) {
-		iobuf = no_os_malloc(iobuf_sz);
-		if (!iobuf)
-			return -ENOMEM;
-	}
-
 	if (iobuf_alloc_sz < iobuf_sz) {
 		buf = realloc(iobuf, iobuf_sz);
 		if (!buf)
 			return -ENOMEM;
 
 		iobuf = buf;
+		iobuf_alloc_sz = iobuf_sz;
 	}
 
 	// zero-out everything, needed for bytes 1 through 6 (dummy bytes).
